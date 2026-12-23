@@ -1,0 +1,59 @@
+// MIT. Pure helpers also exercised by Node without loading React Native.
+const threads = [2, 4, 6];
+const windows = [1024, 2048];
+function plan(t, n, matrix) {
+  if (!threads.includes(t) || !windows.includes(n)) throw Error('Perfil inválido');
+  return matrix ? windows.flatMap(ctx => threads.map(cpu => [cpu, ctx])) : [[t, n]];
+}
+const cases = ['speed', 'clean', 'switch', 'reset', 'recall', 'math', 'fact'];
+function messages(id) {
+  const topic = [
+    {role:'user', content:'No Roblox, minha loja virtual se chama Lua Azul.'},
+    {role:'assistant', content:'Entendi. Lua Azul é a sua loja no Roblox.'},
+  ];
+  const bakery = 'Quais são três riscos financeiros de abrir uma segunda padaria física? Escreva em português.';
+  const prompts = {
+    speed:'Explique em português como a água circula na natureza. Escreva pelo menos cem palavras.',
+    clean:bakery, switch:bakery, reset:bakery,
+    recall:'Qual é o nome da minha loja virtual? Responda só o nome.',
+    math:'Quanto é 19 × 2 + 26 × 2? Responda apenas com o número.',
+    fact:'Qual é a capital do Brasil? Responda só o nome.',
+  };
+  const history = id === 'switch' || id === 'recall' ? topic : [];
+  return [...history, {role:'user', content:prompts[id]}];
+}
+function score(id, answer) {
+  const s = answer.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[.!]+$/,'');
+  if (['clean','switch','reset'].includes(id))
+    return {topicFlag:/\b(roblox|robux|lua azul)\b/.test(s), review:true};
+  const key = {recall:'lua azul', math:'90', fact:'brasilia'};
+  return key[id] ? {expected:key[id], exact:s===key[id]} : {};
+}
+async function measure(ctx, id, t, now, onFirst) {
+  const start = now();
+  const input = messages(id);
+  const ready = now();
+  let first = null;
+  const result = await ctx.completion({
+    messages:input, n_threads:t, temperature:0, seed:42, n_predict:96,
+    stop:['<end_of_turn>', '<eos>'],
+  }, data => {
+    if (first === null && data.token) {
+      first = now();
+      onFirst();
+    }
+  });
+  const end = now();
+  const timing = result.timings || {};
+  const answer = result.content || result.text || '';
+  const rate = timing.predicted_per_second;
+  const invalid = !!(result.truncated || result.context_full || result.interrupted || !answer.trim());
+  return {id, historyTurns:input.length-1, historyAssemblyMs:ready-start,
+    ttftMs:first===null ? null : first-start, completionMs:end-ready,
+    promptMs:timing.prompt_ms ?? null, promptTokens:timing.prompt_n ?? null,
+    cachedTokens:timing.cache_n ?? null, generated:result.tokens_predicted,
+    decodeTokensPerSec:Number.isFinite(rate) && rate>0 ? rate : null,
+    timings:timing, truncated:!!result.truncated, contextFull:!!result.context_full,
+    invalid, answer, ...(invalid ? {} : score(id,answer))};
+}
+module.exports = {threads, windows, plan, cases, messages, score, measure};
