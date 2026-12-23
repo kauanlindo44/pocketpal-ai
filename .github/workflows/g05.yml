@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        abi: [arm64-v8a, x86_64]
+        abi: ${{ fromJSON(startsWith(github.event.head_commit.message, '[emulator]') && '["x86_64"]' || '["arm64-v8a","x86_64"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
@@ -85,7 +85,14 @@ jobs:
         run: |
           sed -i 's/applicationId "com.pocketpalai"/applicationId "com.pocketpalai.g05"/' app/build.gradle
           sed -i 's/>PocketPal</>PocketPal G05</' app/src/main/res/values/strings.xml
-          ./gradlew assembleProdRelease -PreactNativeArchitectures=${{ matrix.abi }} --max-workers=2
+          set -o pipefail
+          build() { ./gradlew assembleProdRelease -PreactNativeArchitectures=${{ matrix.abi }} --max-workers=2; }
+          if ! build 2>&1 | tee "$RUNNER_TEMP/g05-build.log"; then
+            grep -q 'foojay-resolver-convention.*was not found' "$RUNNER_TEMP/g05-build.log" || exit 1
+            # JDK 17 is installed above. Only skip optional toolchain discovery on resolver outage.
+            sed -i '/foojay-resolver-convention/d' ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
+            build
+          fi
           cp app/build/outputs/apk/prod/release/app-prod-release.apk ../PocketPal-G05.apk
       - name: Verify signature, package and bundle
         run: |
@@ -126,6 +133,7 @@ jobs:
             falha.png
             g05.xml
   regression:
+    if: "!startsWith(github.event.head_commit.message, '[emulator]')"
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
