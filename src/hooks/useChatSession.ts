@@ -168,6 +168,24 @@ const prepareCompletion = async ({
     maxToolTurns: DEFAULT_MAX_TURNS,
   });
 
+  // M3: keep the persisted transcript and tool / remote flows intact.
+  if (modelStore.activeModel && modelStore.activeModel.origin !== ModelOrigin.REMOTE &&
+      !isMultimodalEnabled && typeof userMessageContent === 'string' &&
+      sessionToolNames.length === 0 && !currentMessages.some(item => item.type === 'image')) {
+    const telemetry = require('../experimental/stream');
+    const count = chatMessages.length;
+    const started = performance.now();
+    let reason = 'baseline';
+    if (telemetry.enabled()) {
+      const result = require('../experimental/context').selectHistory(
+        chatMessages, userMessageContent, modelStore.activeContextSettings?.n_ctx ?? 1024,
+      );
+      chatMessages = result.history;
+      reason = result.reason;
+    }
+    telemetry.begin(count, chatMessages.length, performance.now() - started, reason);
+  }
+
   const messages = assembleMessages(systemMessages, systemPromptFragments, [
     ...chatMessages,
     {role: 'user', content: userMessageContent},

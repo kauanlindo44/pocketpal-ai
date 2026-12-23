@@ -749,6 +749,7 @@ class ChatSessionStore {
     sessionId: string,
     partial: Partial<AgentStep>,
   ): void {
+    require('../experimental/stream').queue(id);
     this.pendingStreamingUpdate = {kind: 'step', id, sessionId, partial};
     this.scheduleStreamingUpdate();
   }
@@ -822,6 +823,7 @@ class ChatSessionStore {
         ...partial,
       };
     });
+    require('../experimental/stream').applied(pending.id);
     chatSessionRepository
       .updateMessage(pending.id, {steps: turn.steps})
       .catch(error =>

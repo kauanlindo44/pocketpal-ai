@@ -28,6 +28,7 @@ class MainApplication : Application(), ReactApplication {
               // add(MyReactNativePackage())
               add(KeepAwakePackage())
               add(HardwareInfoPackage())
+              add(G05MemoryPackage())
               add(DownloadPackage())
               add(NavigationBarPackage())
               add(SpeechPlaybackPackage())

@@ -1,13 +1,17 @@
 name: Moto G05 offline
 on:
   push:
-    branches: [experiment/moto-g05-benchmark]
-    paths: ['src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
+    branches: [experiment/jarvis-m3]
+    paths: ['android/**', 'src/**', 'scripts/m3.test.cjs', 'scripts/context.test.cjs', 'src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   apk:
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
     runs-on: ubuntu-latest
     timeout-minutes: 110
     env:
@@ -17,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.21.0'
-      - run: node --test scripts/g05.test.cjs
+      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -71,12 +75,17 @@ jobs:
           GOOGLE_WEB_CLIENT_ID=dummy-web-client-id.apps.googleusercontent.com
           EOL
 
-      - name: Build isolated arm64 APK using packaged llama.rn binaries
+      - name: Abrir diretamente o painel no emulador de teste
+        if: matrix.abi == 'x86_64'
+        run: |
+          sed -i 's@return <OnboardingStack />;@const Lab = require("./src/experimental/G05Panel").default; return <Lab disabled={false} />;@' App.tsx
+          sed -i 's/const \[open,setOpen\]=useState(false)/const [open,setOpen]=useState(true)/' src/experimental/G05Panel.js
+      - name: Build G05 M3
         working-directory: android
         run: |
           sed -i 's/applicationId "com.pocketpalai"/applicationId "com.pocketpalai.g05"/' app/build.gradle
           sed -i 's/>PocketPal</>PocketPal G05</' app/src/main/res/values/strings.xml
-          ./gradlew assembleProdRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2
+          ./gradlew assembleProdRelease -PreactNativeArchitectures=${{ matrix.abi }} --max-workers=2
           cp app/build/outputs/apk/prod/release/app-prod-release.apk ../PocketPal-G05.apk
       - name: Verify signature, package and bundle
         run: |
@@ -86,14 +95,36 @@ jobs:
           grep "package: name='com.pocketpalai.g05'" package.txt
           unzip -Z1 PocketPal-G05.apk > files.txt
           grep '^assets/index.android.bundle$' files.txt
-          grep '^lib/arm64-v8a/.*llama.*so$' files.txt
+          grep '^lib/${{ matrix.abi }}/.*llama.*so$' files.txt
           sha256sum PocketPal-G05.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
+        if: matrix.abi == 'arm64-v8a'
         with:
-          name: PocketPal-G05
+          name: PocketPal-G05-M3
           path: |
             PocketPal-G05.apk
             SHA256.txt
+      - name: Preparar KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        if: matrix.abi == 'x86_64'
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/g05-emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.abi == 'x86_64'
+        with:
+          name: Emulador-M3
+          path: |
+            G05-M3.png
+            falha.png
+            g05.xml
   regression:
     runs-on: ubuntu-latest
     timeout-minutes: 35

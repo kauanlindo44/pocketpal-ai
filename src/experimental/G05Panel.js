@@ -1,5 +1,5 @@
 import React, {useState, useRef, useEffect} from 'react';
-import {AppState, Modal, ScrollView, View, Alert} from 'react-native';
+import {AppState, TurboModuleRegistry, Modal, ScrollView, View, Alert} from 'react-native';
 import {Button, Text, Surface} from 'react-native-paper';
 import {initLlama} from 'llama.rn';
 import Device from 'react-native-device-info';
@@ -7,14 +7,19 @@ import * as FS from '@dr.pogodin/react-native-fs';
 import Share from 'react-native-share';
 import {modelStore as store} from '../store';
 import {ModelOrigin} from '../utils/types';
+import Storage from '@react-native-async-storage/async-storage';
 const b = require('./g05');
+const stream = require('./stream');
+const protocol = require('./protocol');
+const checkpoint = 'g05.m3.pending';
+const memory = TurboModuleRegistry.get('G05Memory');
 const folder = FS.DocumentDirectoryPath + '/g05-results';
 const now = () => performance.now();
 const fmt = n => Number.isFinite(n) ? n.toFixed(1) : '—';
 const pss = async () => {
   try {
-    const bytes = await Device.getUsedMemory();
-    return bytes > 0 ? bytes : null;
+    const sample = await memory?.sample();
+    return sample?.pssBytes > 0 ? sample : null;
   } catch { return null; }
 };
 async function save(record) {
@@ -38,6 +43,12 @@ async function share() {
 }
 export default function G05({disabled}) {
   const [open,setOpen]=useState(false);
+  const [live,setLive]=useState(null);
+  useEffect(()=>{if(open) pss().then(setLive);},[open]);
+  const [pending,setPending]=useState(null);
+  const [filter,setFilter]=useState(stream.enabled());
+  const [reverse,setReverse]=useState(false);
+  const chat=stream.read();
   const [busy,setBusy]=useState(false);
   const [cpu,setCpu]=useState(4);
   const [windowSize,setWindow]=useState(1024);
@@ -51,13 +62,19 @@ export default function G05({disabled}) {
     current.current?.stopCompletion().catch(()=>{});
   };
   useEffect(()=>{
+    Storage.getItem(checkpoint).then(raw=>{if(raw && !lock.current)setPending(JSON.parse(raw));}).catch(()=>setStatus('Não foi possível ler a rodada pendente.'));
     const listener=AppState.addEventListener('change',s=>{
       if (s!=='active' && lock.current) stop();
     });
     return ()=>{listener.remove();stop();};
   },[]);
-  async function run(matrix) {
+  async function run(matrix,paired=false,resume=false) {
     if(lock.current) return;
+    if(pending && !resume) {
+      Alert.alert('Rodada interrompida','Retome a rodada ou encerre a pendência. As respostas já salvas serão mantidas.',[
+        {text:'Voltar'},{text:'Encerrar pendência',onPress:async()=>{await Storage.removeItem(checkpoint);setPending(null);}}]);
+      return;
+    }
     const model=store.activeModel;
     if(!model || model.origin===ModelOrigin.REMOTE || !store.context ||
        store.benchmarkActive || store.isStreaming || store.isContextLoading || disabled){
@@ -70,9 +87,9 @@ export default function G05({disabled}) {
     let owned=false;
     const check=()=>{if(cancel.current) throw Error('Teste interrompido');};
     try {
-      const grid=b.plan(cpu,windowSize,matrix);
+      const grid=resume ? pending.grid : b.plan(cpu,windowSize,matrix);
       const path=await store.getModelFullPath(model);
-      const meta={schema:1, run:Date.now(), model:model.name, file:path.split('/').pop(),
+      const meta=resume ? pending : {schema:3, paired,reverse, run:Date.now(), model:model.name, file:path.split('/').pop(),
         oid:model.hfModelFile?.oid, device:Device.getModel(), android:Device.getSystemVersion(),
         version:Device.getVersion(), totalRamBytes:await Device.getTotalMemory(),
         seed:42, temperature:0, maxTokens:96, grid};
@@ -84,8 +101,17 @@ export default function G05({disabled}) {
       await store.enterBenchmarkMode();
       setStatus('Verificando o GGUF uma vez…');
       check();
-      meta.sha256=await FS.hash(path,'sha256');
-      for (const [i,[t,n]] of grid.entries()) {
+      const hash=await FS.hash(path,'sha256');
+      if(resume && (!protocol.compatible(meta,hash) || meta.version!==Device.getVersion()))
+        throw Error('Retome com o mesmo GGUF e versão do aplicativo.');
+      meta.sha256=hash;
+      await Storage.setItem(checkpoint,JSON.stringify(meta));
+      setPending(meta);
+      const all=protocol.schedule(grid,meta.paired,meta.reverse);
+      const todo=protocol.progress(all,(await FS.readDir(folder)).map(f=>f.name),meta.run);
+      for (const [t,n] of grid) {
+        const cell=todo.filter(task=>task.t===t && task.n===n);
+        if (!cell.length) continue;
         check();
         const settings={n_ctx:n,n_threads:t,n_batch:128,n_ubatch:128,
           n_gpu_layers:0,no_gpu_devices:true,use_mmap:true};
@@ -97,17 +123,19 @@ export default function G05({disabled}) {
         try {
           const loadMs=now()-start;
           const loaded=await pss();
-          for (const [j,id] of b.cases.entries()) {
+          for (const {id,mode,index} of cell) {
             check();
             await ctx.clearCache(true);
             check();
-            setStatus((i+1)+'/'+grid.length+' · '+id+' · '+t+' threads · '+n);
+            setStatus((index+1)+'/'+all.length+' · '+(mode==='selected'?'Filtro':'Controle')+' · '+id+' · '+t+' threads · '+n);
             let sample=null;
-            const r=await b.measure(ctx,id,t,now,()=>{sample=pss();});
+            const r=await b.measure(ctx,id,t,now,()=>{sample=pss();},mode,n);
             check();
             const ram={before,loaded,first:await sample,after:await pss()};
-            const record={...meta,index:i*b.cases.length+j,settings,loadMs,
-              description:ctx.model.desc, appPssBytes:ram,...r};
+            const record={...meta,index,settings,loadMs,resumed:resume,measuredAt:Date.now(),
+              description:ctx.model.desc, memory:ram,appPssBytes:{
+                before:before?.pssBytes??null,loaded:loaded?.pssBytes??null,
+                first:ram.first?.pssBytes??null,after:ram.after?.pssBytes??null},...r};
             await save(record);
             setRows(old=>[record,...old]);
           }
@@ -116,8 +144,9 @@ export default function G05({disabled}) {
           await ctx.release();
         }
       }
+      await Storage.removeItem(checkpoint);setPending(null);
       setStatus('Concluído. Resultados salvos no aparelho.');
-    } catch(e) {setStatus(String(e));}
+    } catch(e) {setStatus(cancel.current?'Interrompido. Se necessário, carregue o modelo novamente e toque em Retomar.':String(e));}
     finally {
       try {
         if(owned) {
@@ -135,7 +164,9 @@ export default function G05({disabled}) {
     <Modal visible={open} onRequestClose={close} animationType="slide">
       <Surface style={{flex:1,padding:18,paddingVertical:40}}>
         <Button onPress={close} disabled={busy}>Voltar ao benchmark</Button>
-        <Text variant="titleLarge">Motor local · G05</Text>
+        <ScrollView>
+        <Text variant="titleLarge">G05 · Contexto e desempenho</Text>
+        {live && <Text>PSS atual · {fmt(live.pssBytes/1048576)} MiB no app ao abrir</Text>}
         <Text>{store.activeModel?.name || 'GGUF local'} · CPU</Text>
         <View style={{flexDirection:'row'}}>
           {b.threads.map(v=><Button key={v} disabled={busy} mode={cpu===v?'contained':'outlined'} onPress={()=>setCpu(v)}>{v} threads</Button>)}
@@ -144,18 +175,28 @@ export default function G05({disabled}) {
           {b.windows.map(v=><Button key={v} disabled={busy} mode={windowSize===v?'contained':'outlined'} onPress={()=>setWindow(v)}>{v} tokens</Button>)}
         </View>
         {busy ? <Button mode="contained" onPress={stop}>Parar</Button> : <>
-          <Button mode="contained" onPress={()=>run(false)}>Testar perfil · 7 respostas</Button>
+          {pending && <Button mode="contained" onPress={()=>run(false,false,true)}>Retomar rodada interrompida</Button>}
+          <Button mode="contained" onPress={()=>run(false,true)}>Comparar contexto · 14 respostas</Button>
+          <Button onPress={()=>setReverse(!reverse)}>Ordem A/B · {reverse?'filtro primeiro':'controle primeiro'}</Button>
+          <Button onPress={()=>run(false)}>Testar perfil · 7 respostas</Button>
           <Button onPress={()=>run(true)}>Matriz completa · 42 respostas</Button>
           <Button onPress={share}>Exportar todos os resultados em JSON</Button>
         </>}
         <Text>{status}</Text>
-        <ScrollView>
+        <View style={{marginVertical:12,padding:12,borderRadius:14,borderWidth:1,borderColor:'#7798a5'}}>
+          <Text variant="titleMedium">Conversa local · nesta sessão</Text>
+          <Text>O filtro reduz o histórico enviado ao modelo. O teste A/B compara os dois modos automaticamente.</Text>
+          <Button disabled={busy} mode="outlined" onPress={()=>{stream.set(!filter);setFilter(!filter);}}>Filtro no chat · {filter?'ligado':'desligado'}</Button>
+          {chat && <Text>Último chat de texto · {chat.kept}/{chat.input} mensagens anteriores · seleção {fmt(chat.selectionMs)} ms · fila {fmt(chat.queueMs)} ms · próximo quadro {fmt(chat.frameMs)} ms</Text>}
+        </View>
           {rows.map(r=><View key={r.index} style={{marginVertical:10}}>
-            <Text variant="titleMedium">{r.settings.n_threads} × {r.settings.n_ctx} · {r.id}</Text>
+            <Text variant="titleMedium">{r.settings.n_threads} × {r.settings.n_ctx} · {r.id} · {r.mode==='selected'?'Filtro':'Controle'}</Text>
             <Text>1º token {fmt(r.ttftMs)} ms · {fmt(r.decodeTokensPerSec)} tok/s</Text>
             <Text>Histórico {fmt(r.historyAssemblyMs)} ms · prompt {fmt(r.promptMs)} ms</Text>
             <Text>PSS final {fmt(r.appPssBytes.after ? r.appPssBytes.after/1048576 : null)} MiB · RAM total {fmt(r.totalRamBytes/1048576)} MiB</Text>
             <Text>{r.invalid?'Inválido':r.review?(r.topicFlag?'Revisar menção ao tema anterior':'Revisar resposta'):r.exact===undefined?'Velocidade':r.exact?'Acerto':'Divergente'}</Text>
+            <Text>Histórico enviado {r.historyTurns}/{r.originalHistoryTurns} · RSS {fmt(r.memory.after?.rssBytes ? r.memory.after.rssBytes/1048576 : null)} MiB</Text>
+            {r.limitReached && <Text>Próximo do limite de saída. Confira se a resposta terminou.</Text>}
             <Text selectable>{r.answer}</Text>
           </View>)}
         </ScrollView>

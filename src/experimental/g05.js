@@ -29,9 +29,14 @@ function score(id, answer) {
   const key = {recall:'lua azul', math:'90', fact:'brasilia'};
   return key[id] ? {expected:key[id], exact:s===key[id]} : {};
 }
-async function measure(ctx, id, t, now, onFirst) {
+async function measure(ctx, id, t, now, onFirst, mode = "baseline", nCtx = 1024) {
   const start = now();
-  const input = messages(id);
+  const original = messages(id);
+  const question = original[original.length-1];
+  const selected = mode === 'selected'
+    ? require('./context').selectHistory(original.slice(0,-1), question.content, nCtx)
+    : {history:original.slice(0,-1),reason:'baseline'};
+  const input = [...selected.history,question];
   const ready = now();
   let first = null;
   const result = await ctx.completion({
@@ -48,7 +53,9 @@ async function measure(ctx, id, t, now, onFirst) {
   const answer = result.content || result.text || '';
   const rate = timing.predicted_per_second;
   const invalid = !!(result.truncated || result.context_full || result.interrupted || !answer.trim());
-  return {id, historyTurns:input.length-1, historyAssemblyMs:ready-start,
+  return {id, mode, selectionReason:selected.reason, originalHistoryTurns:original.length-1,
+    limitReached:!!result.stopped_limit || (result.tokens_predicted >= 95 && !result.stopped_eos),
+    historyTurns:input.length-1, historyAssemblyMs:ready-start,
     ttftMs:first===null ? null : first-start, completionMs:end-ready,
     promptMs:timing.prompt_ms ?? null, promptTokens:timing.prompt_n ?? null,
     cachedTokens:timing.cache_n ?? null, generated:result.tokens_predicted,
