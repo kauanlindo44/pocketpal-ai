@@ -1,4 +1,4 @@
-import {View, ScrollView} from 'react-native';
+import {View, ScrollView, Platform} from 'react-native';
 import React, {useState, useCallback, useContext} from 'react';
 
 import {v4 as uuidv4} from 'uuid';
@@ -24,6 +24,8 @@ import {modelStore, benchmarkStore, uiStore} from '../../store';
 
 import type {DeviceInfo, Model} from '../../utils/types';
 import {BenchmarkConfig, BenchmarkResult, ModelOrigin} from '../../utils/types';
+
+const G05Panel = Platform.OS === 'android' ? require('../../experimental/G05Panel').default : null;
 
 const DEFAULT_CONFIGS: BenchmarkConfig[] = [
   {pp: 512, tg: 128, pl: 1, nr: 3, label: 'Default'},
@@ -542,6 +544,7 @@ export const BenchmarkScreen: React.FC = observer(() => {
         <Card elevation={0} style={styles.card}>
           <Card.Content>
             <DeviceInfoCard onDeviceInfo={handleDeviceInfo} />
+            {G05Panel && <G05Panel disabled={isRunning} />}
             {renderModelSelector()}
 
             {modelStore.loadingModel ? (
