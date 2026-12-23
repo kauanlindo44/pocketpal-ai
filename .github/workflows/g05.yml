@@ -1,0 +1,95 @@
+name: Moto G05 offline
+on:
+  push:
+    branches: [experiment/moto-g05-benchmark]
+    paths: ['src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/g05/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    env:
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+      - run: node --test scripts/g05.test.cjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: yarn install --frozen-lockfile
+      - run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+      - run: yarn jest --runInBand --passWithNoTests BenchmarkScreen
+      - name: Create dummy google-services.json for CI
+        run: |
+          cat > android/app/google-services.json << 'EOL'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "dummy-project-for-ci",
+              "storage_bucket": "dummy-project-for-ci.appspot.com"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                "android_client_info": {
+                  "package_name": "com.pocketpalai.g05"
+                }
+              },
+              "api_key": [{
+                "current_key": "dummy-api-key-for-ci-builds"
+              }]
+            }]
+          }
+          EOL
+
+      - name: Create dummy .env file for CI
+        run: |
+          cat > .env << 'EOL'
+          FIREBASE_FUNCTIONS_URL=https://dummy-firebase-url.com
+
+          # PalsHub/Supabase Configuration
+          SUPABASE_URL=https://dummy-supabase-url.supabase.co
+          SUPABASE_ANON_KEY=dummy-anon-key-for-ci-builds
+          PALSHUB_API_BASE_URL=https://dummy-palshub-api.com
+
+          # App Configuration
+          APP_URL=pocketpal://app
+
+          # Feature Flags (true/false)
+          ENABLE_PALSHUB_INTEGRATION=false
+          ENABLE_AUTHENTICATION=false
+          ENABLE_OFFLINE_MODE=true
+
+          # Google Sign-In Configuration
+          GOOGLE_IOS_CLIENT_ID=dummy-ios-client-id.apps.googleusercontent.com
+          GOOGLE_WEB_CLIENT_ID=dummy-web-client-id.apps.googleusercontent.com
+          EOL
+
+      - name: Build isolated arm64 APK using packaged llama.rn binaries
+        working-directory: android
+        run: |
+          sed -i 's/applicationId "com.pocketpalai"/applicationId "com.pocketpalai.g05"/' app/build.gradle
+          ./gradlew assembleProdRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../PocketPal-G05.apk
+      - name: Verify signature, package and bundle
+        run: |
+          BT="$ANDROID_HOME/build-tools/37.0.0"
+          "$BT/apksigner" verify --verbose PocketPal-G05.apk
+          "$BT/aapt" dump badging PocketPal-G05.apk > package.txt
+          grep "package: name='com.pocketpalai.g05'" package.txt
+          unzip -Z1 PocketPal-G05.apk > files.txt
+          grep '^assets/index.android.bundle$' files.txt
+          grep '^lib/arm64-v8a/.*llama.*so$' files.txt
+          sha256sum PocketPal-G05.apk > SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketPal-G05
+          path: |
+            PocketPal-G05.apk
+            SHA256.txt
