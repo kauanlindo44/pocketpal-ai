@@ -3,8 +3,11 @@ import {TurboModuleRegistry} from 'react-native';
 
 export interface Spec extends TurboModule {
   sample(): Promise<{
+    source: string;
+    sampleMs: number;
     pssBytes: number;
     rssBytes: number | null;
+    swapPssBytes: number | null;
     availableBytes: number;
     totalBytes: number;
   }>;

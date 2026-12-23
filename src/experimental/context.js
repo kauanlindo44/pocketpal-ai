@@ -6,7 +6,8 @@ const ignore = new Set((
   'faco ter para com sem sobre entre ate mais menos cada muito melhor meu minha minhas meus ' +
   'sua seu seus suas voce outra outro outros outras dois duas tres primeiro segunda segundo ' +
   'escreva responder responda explique diga liste mostre quero saber preciso favor portugues ' +
-  'apenas frases palavras texto numero nome exemplo exemplos passo passos proximo proximos'
+  'apenas frases palavras texto numero nome exemplo exemplos passo passos proximo proximos ' +
+  'era eram foi foram esta estava sao seria quero preciso sabe hoje favor so'
 ).split(' '));
 const reset = /^(?:agora )?(?:mudando (?:de|o) assunto|outro assunto|novo assunto|novo tema|mude de assunto|ignore (?:o )?historico)\b/;
 const reference = /\b(?:isso|isto|aquilo|ele|ela|eles|elas|dele|dela|deles|delas|nele|nela|esse|essa|este|esta mesma|esses|essas|desse|dessa|nesse|nessa|disso|anterior|anteriores|acima|mesmo|mesma|continua|continue|continuar|corrigindo|corrija|agora compare|ainda|mencionei|falei|falamos|lembra|meu|minha|meus|minhas|nosso|nossa)\b/;
@@ -27,9 +28,10 @@ function describe(text) {
   return {terms, standalone, reset:reset.test(line), follow:follow.test(line)};
 }
 
-function overlap(words, target) {
-  for (const word of words) if (target.has(word)) return true;
-  return false;
+function matches(words, target) {
+  let count = 0;
+  for (const word of words) if (target.has(word)) count++;
+  return count;
 }
 
 function selectHistory(history, question, nCtx) {
@@ -49,7 +51,7 @@ function selectHistory(history, question, nCtx) {
       const part = describe(m.content);
       if (part.reset) groups.length = 0;
       const previous = groups[groups.length - 1];
-      if (!previous || (part.standalone && !overlap(part.terms, previous.terms))) {
+      if (!previous || (part.standalone && !matches(part.terms, previous.terms))) {
         groups.push({terms:new Set(), turns:[]});
       }
       groups[groups.length - 1].turns.push([m]);
@@ -64,25 +66,50 @@ function selectHistory(history, question, nCtx) {
 
   let group = groups[groups.length - 1];
   let reason = 'recent';
-  if (!q.follow && !overlap(q.terms, group.terms)) {
-    const prior = groups.slice(0, -1).reverse().find(g => overlap(q.terms, g.terms));
-    if (prior) {
-      group = prior;
-      reason = 'related';
-    } else if (q.standalone) {
-      return {history:[], reason:'switch'};
+  // A single shared term in a recent aside should not hide a stronger
+  // earlier match. Keep the most recent group on ties and for ellipses.
+  if (!q.follow) {
+    let best = matches(q.terms, group.terms);
+    for (let i = groups.length - 2; i >= 0; i--) {
+      const count = matches(q.terms, groups[i].terms);
+      if (count > best) {
+        group = groups[i];
+        best = count;
+        reason = 'related';
+      }
     }
+    if (!best && q.standalone) return {history:[], reason:'switch'};
   }
 
   // Approximate character cap, not a tokenizer. Leave headroom for template and reply.
   const window = Number.isFinite(nCtx) && nCtx > 0 ? nCtx : 1024;
   let left = Math.floor(window * 1.5) - question.length;
   const selected = [];
+  // When a long group overflows, reserve room for the latest relevant
+  // user turn. Never rescue an old answer on the assistant's words alone.
+  const cost = turn => turn.reduce((n,m) => n + m.content.length + 24, 0);
+  let anchor = -1;
+  if (!q.follow && group.turns.reduce((n,t) => n + cost(t), 0) > left) {
+    for (let i = group.turns.length - 1; i >= 0; i--) {
+      const turn = group.turns[i];
+      if (!matches(q.terms, describe(turn[0].content).terms)) continue;
+      if (cost(turn) <= left) {
+        anchor = i;
+        left -= cost(turn);
+      }
+      break;
+    }
+  }
   for (let i = group.turns.length - 1; i >= 0; i--) {
     const turn = group.turns[i];
-    left -= turn.reduce((n,m) => n + m.content.length + 24, 0);
+    if (i === anchor) {
+      selected.unshift(...turn);
+      continue;
+    }
+    left -= cost(turn);
     if (left < 0) {
       reason = 'budget';
+      if (anchor >= 0 && anchor < i) selected.unshift(...group.turns[anchor]);
       break;
     }
     selected.unshift(...turn);

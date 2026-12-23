@@ -168,6 +168,7 @@ const prepareCompletion = async ({
     maxToolTurns: DEFAULT_MAX_TURNS,
   });
 
+  require('../experimental/stream').clear();
   // M3: keep the persisted transcript and tool / remote flows intact.
   if (modelStore.activeModel && modelStore.activeModel.origin !== ModelOrigin.REMOTE &&
       !isMultimodalEnabled && typeof userMessageContent === 'string' &&
@@ -873,6 +874,7 @@ export const useChatSession = (
     // tool call whose function.name isn't in this list.
     const palTalents = (pal?.pact?.talents ?? []).map(t => t.name);
 
+    require('../experimental/stream').bind(messageInfo.id);
     const completionStartTime = Date.now();
     const timeToFirstTokenMs: {value: number | null} = {value: null};
     let uiState: AgentUiState = initialAgentUiState;

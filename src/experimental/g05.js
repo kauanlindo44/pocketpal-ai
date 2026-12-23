@@ -7,6 +7,7 @@ function plan(t, n, matrix) {
 }
 const cases = ['speed', 'clean', 'switch', 'reset', 'recall', 'math', 'fact'];
 function messages(id) {
+  if (!cases.includes(id)) return require('./dialogues').messages(id);
   const topic = [
     {role:'user', content:'No Roblox, minha loja virtual se chama Lua Azul.'},
     {role:'assistant', content:'Entendi. Lua Azul é a sua loja no Roblox.'},
@@ -23,6 +24,7 @@ function messages(id) {
   return [...history, {role:'user', content:prompts[id]}];
 }
 function score(id, answer) {
+  if (!cases.includes(id)) return require('./dialogues').score(id,answer);
   const s = answer.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[.!]+$/,'');
   if (['clean','switch','reset'].includes(id))
     return {topicFlag:/\b(roblox|robux|lua azul)\b/.test(s), review:true};
@@ -39,21 +41,26 @@ async function measure(ctx, id, t, now, onFirst, mode = "baseline", nCtx = 1024)
   const input = [...selected.history,question];
   const ready = now();
   let first = null;
+  let chunks=0;
+  const streaming=mode!=='batch';
   const result = await ctx.completion({
     messages:input, n_threads:t, temperature:0, seed:42, n_predict:96,
     stop:['<end_of_turn>', '<eos>'],
-  }, data => {
+  }, streaming ? data => {
+    if (data.token) chunks++;
     if (first === null && data.token) {
       first = now();
       onFirst();
     }
-  });
+  } : undefined);
   const end = now();
   const timing = result.timings || {};
   const answer = result.content || result.text || '';
   const rate = timing.predicted_per_second;
   const invalid = !!(result.truncated || result.context_full || result.interrupted || !answer.trim());
-  return {id, mode, selectionReason:selected.reason, originalHistoryTurns:original.length-1,
+  return {id, mode, streaming, chunks,
+    nativeDecodeMs:timing.predicted_ms ?? null,
+    selectionReason:selected.reason, originalHistoryTurns:original.length-1,
     limitReached:!!result.stopped_limit || (result.tokens_predicted >= 95 && !result.stopped_eos),
     historyTurns:input.length-1, historyAssemblyMs:ready-start,
     ttftMs:first===null ? null : first-start, completionMs:end-ready,

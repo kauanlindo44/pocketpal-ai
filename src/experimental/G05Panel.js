@@ -10,6 +10,7 @@ import {ModelOrigin} from '../utils/types';
 import Storage from '@react-native-async-storage/async-storage';
 const b = require('./g05');
 const stream = require('./stream');
+const stability = require('./stability');
 const protocol = require('./protocol');
 const checkpoint = 'g05.m3.pending';
 const memory = TurboModuleRegistry.get('G05Memory');
@@ -19,7 +20,7 @@ const fmt = n => Number.isFinite(n) ? n.toFixed(1) : '—';
 const pss = async () => {
   try {
     const sample = await memory?.sample();
-    return sample?.pssBytes > 0 ? sample : null;
+    return stability.memorySample(sample);
   } catch { return null; }
 };
 async function save(record) {
@@ -45,6 +46,7 @@ export default function G05({disabled}) {
   const [open,setOpen]=useState(false);
   const [live,setLive]=useState(null);
   useEffect(()=>{if(open) pss().then(setLive);},[open]);
+  const [ready,setReady]=useState(false);
   const [pending,setPending]=useState(null);
   const [filter,setFilter]=useState(stream.enabled());
   const [reverse,setReverse]=useState(false);
@@ -62,21 +64,21 @@ export default function G05({disabled}) {
     current.current?.stopCompletion().catch(()=>{});
   };
   useEffect(()=>{
-    Storage.getItem(checkpoint).then(raw=>{if(raw && !lock.current)setPending(JSON.parse(raw));}).catch(()=>setStatus('Não foi possível ler a rodada pendente.'));
+    Storage.getItem(checkpoint).then(raw=>{if(raw && !lock.current)setPending(JSON.parse(raw));}).catch(()=>setStatus('Não foi possível ler a rodada pendente.')).finally(()=>setReady(true));
     const listener=AppState.addEventListener('change',s=>{
       if (s!=='active' && lock.current) stop();
     });
     return ()=>{listener.remove();stop();};
   },[]);
-  async function run(matrix,paired=false,resume=false) {
-    if(lock.current) return;
+  async function run(matrix,paired=false,resume=false,suite="original") {
+    if(lock.current || !ready) return;
     if(pending && !resume) {
       Alert.alert('Rodada interrompida','Retome a rodada ou encerre a pendência. As respostas já salvas serão mantidas.',[
         {text:'Voltar'},{text:'Encerrar pendência',onPress:async()=>{await Storage.removeItem(checkpoint);setPending(null);}}]);
       return;
     }
-    const model=store.activeModel;
-    if(!model || model.origin===ModelOrigin.REMOTE || !store.context ||
+    const model=resume ? store.availableModels.find(m=>m.id===pending?.modelId) || store.activeModel : store.activeModel;
+    if(!model || model.origin===ModelOrigin.REMOTE || (!resume && !store.context) ||
        store.benchmarkActive || store.isStreaming || store.isContextLoading || disabled){
       setStatus('Selecione um GGUF local e espere o carregamento ou a geração terminar.');
       return;
@@ -89,13 +91,13 @@ export default function G05({disabled}) {
     try {
       const grid=resume ? pending.grid : b.plan(cpu,windowSize,matrix);
       const path=await store.getModelFullPath(model);
-      const meta=resume ? pending : {schema:3, paired,reverse, run:Date.now(), model:model.name, file:path.split('/').pop(),
+      const meta=resume ? {...pending} : {schema:3, suite,modelId:model.id,paired,reverse, run:Date.now(), model:model.name, file:path.split('/').pop(),
         oid:model.hfModelFile?.oid, device:Device.getModel(), android:Device.getSystemVersion(),
         version:Device.getVersion(), totalRamBytes:await Device.getTotalMemory(),
         seed:42, temperature:0, maxTokens:96, grid};
       await FS.mkdir(folder);
       check();
-      if(store.benchmarkActive || store.isStreaming || store.activeModelId!==model.id)
+      if(store.benchmarkActive || store.isStreaming || (!resume && store.activeModelId!==model.id))
         throw Error('Modelo ocupado ou alterado.');
       owned=true;
       await store.enterBenchmarkMode();
@@ -107,8 +109,12 @@ export default function G05({disabled}) {
       meta.sha256=hash;
       await Storage.setItem(checkpoint,JSON.stringify(meta));
       setPending(meta);
-      const all=protocol.schedule(grid,meta.paired,meta.reverse);
-      const todo=protocol.progress(all,(await FS.readDir(folder)).map(f=>f.name),meta.run);
+      const all=stability.tasks(meta);
+      const todo=await stability.remaining(meta,(await FS.readDir(folder)).map(f=>f.name),
+        name=>FS.readFile(folder+'/'+name,'utf8'));
+      const resumedFrom=all.length-todo.length;
+      const segment=Date.now();
+      const uiSamples=stream.snapshot();
       for (const [t,n] of grid) {
         const cell=todo.filter(task=>task.t===t && task.n===n);
         if (!cell.length) continue;
@@ -127,17 +133,25 @@ export default function G05({disabled}) {
             check();
             await ctx.clearCache(true);
             check();
-            setStatus((index+1)+'/'+all.length+' · '+(mode==='selected'?'Filtro':'Controle')+' · '+id+' · '+t+' threads · '+n);
+            setStatus((index+1)+'/'+all.length+' · '+stability.label(mode)+' · '+id+' · '+t+' threads · '+n);
             let sample=null;
-            const r=await b.measure(ctx,id,t,now,()=>{sample=pss();},mode,n);
+            const r=await b.measure(ctx,id,t,now,()=>{if(meta.suite!=='stability')sample=pss();},mode,n);
             check();
             const ram={before,loaded,first:await sample,after:await pss()};
-            const record={...meta,index,settings,loadMs,resumed:resume,measuredAt:Date.now(),
+            const {modelId:privateModelId,...exportMeta}=meta;
+            const record={...exportMeta,index,settings,loadMs,resumed:resume,resumedFrom,segment,
+              measuredAt:Date.now(),uiSamples:index===0?uiSamples:undefined,
               description:ctx.model.desc, memory:ram,appPssBytes:{
                 before:before?.pssBytes??null,loaded:loaded?.pssBytes??null,
                 first:ram.first?.pssBytes??null,after:ram.after?.pssBytes??null},...r};
             await save(record);
             setRows(old=>[record,...old]);
+            // Exercise the same checkpoint path as an interrupted matrix, without
+            // interrupting a generation or invalidating either speed pair.
+            if(meta.suite==='stability' && index===5 && !resume) {
+              setStatus('6 de 12 salvas. Toque em Retomar para testar a recuperação.');
+              return;
+            }
           }
         } finally {
           current.current=null;
@@ -165,8 +179,9 @@ export default function G05({disabled}) {
       <Surface style={{flex:1,padding:18,paddingVertical:40}}>
         <Button onPress={close} disabled={busy}>Voltar ao benchmark</Button>
         <ScrollView>
-        <Text variant="titleLarge">G05 · Contexto e desempenho</Text>
+        <Text variant="titleLarge">G05 · Estabilidade 3.2</Text>
         {live && <Text>PSS atual · {fmt(live.pssBytes/1048576)} MiB no app ao abrir</Text>}
+        {live && <Text>{live.comparable?'RSS '+fmt(live.rssBytes/1048576)+' MiB · leitura conjunta':'PSS do Android · RSS indisponível'}</Text>}
         <Text>{store.activeModel?.name || 'GGUF local'} · CPU</Text>
         <View style={{flexDirection:'row'}}>
           {b.threads.map(v=><Button key={v} disabled={busy} mode={cpu===v?'contained':'outlined'} onPress={()=>setCpu(v)}>{v} threads</Button>)}
@@ -176,7 +191,9 @@ export default function G05({disabled}) {
         </View>
         {busy ? <Button mode="contained" onPress={stop}>Parar</Button> : <>
           {pending && <Button mode="contained" onPress={()=>run(false,false,true)}>Retomar rodada interrompida</Button>}
-          <Button mode="contained" onPress={()=>run(false,true)}>Comparar contexto · 14 respostas</Button>
+          {!pending && <Button mode="contained" disabled={!ready} onPress={()=>run(false,true,false,'stability')}>Estabilidade · 12 respostas</Button>}
+          <Text>O teste de estabilidade pausa após 6 respostas para conferir a retomada.</Text>
+          <Button onPress={()=>run(false,true)}>Comparar contexto · 14 respostas</Button>
           <Button onPress={()=>setReverse(!reverse)}>Ordem A/B · {reverse?'filtro primeiro':'controle primeiro'}</Button>
           <Button onPress={()=>run(false)}>Testar perfil · 7 respostas</Button>
           <Button onPress={()=>run(true)}>Matriz completa · 42 respostas</Button>
@@ -187,11 +204,12 @@ export default function G05({disabled}) {
           <Text variant="titleMedium">Conversa local · nesta sessão</Text>
           <Text>O filtro reduz o histórico enviado ao modelo. O teste A/B compara os dois modos automaticamente.</Text>
           <Button disabled={busy} mode="outlined" onPress={()=>{stream.set(!filter);setFilter(!filter);}}>Filtro no chat · {filter?'ligado':'desligado'}</Button>
-          {chat && <Text>Último chat de texto · {chat.kept}/{chat.input} mensagens anteriores · seleção {fmt(chat.selectionMs)} ms · fila {fmt(chat.queueMs)} ms · próximo quadro {fmt(chat.frameMs)} ms</Text>}
+          {chat && <Text>Último chat de texto · {chat.kept}/{chat.input} mensagens anteriores · seleção {fmt(chat.selectionMs)} ms · até a fila {fmt(chat.firstDeltaMs)} ms · fila {fmt(chat.queueMs)} ms · próximo quadro {fmt(chat.frameMs)} ms</Text>}
         </View>
           {rows.map(r=><View key={r.index} style={{marginVertical:10}}>
-            <Text variant="titleMedium">{r.settings.n_threads} × {r.settings.n_ctx} · {r.id} · {r.mode==='selected'?'Filtro':'Controle'}</Text>
-            <Text>1º token {fmt(r.ttftMs)} ms · {fmt(r.decodeTokensPerSec)} tok/s</Text>
+            <Text variant="titleMedium">{r.settings.n_threads} × {r.settings.n_ctx} · {r.id} · {stability.label(r.mode)}</Text>
+            <Text>{r.streaming?'1º token '+fmt(r.ttftMs)+' ms':'Sem fluxo parcial'} · {fmt(r.decodeTokensPerSec)} tok/s</Text>
+            <Text>Total {fmt(r.completionMs)} ms · {r.chunks} fragmentos</Text>
             <Text>Histórico {fmt(r.historyAssemblyMs)} ms · prompt {fmt(r.promptMs)} ms</Text>
             <Text>PSS final {fmt(r.appPssBytes.after ? r.appPssBytes.after/1048576 : null)} MiB · RAM total {fmt(r.totalRamBytes/1048576)} MiB</Text>
             <Text>{r.invalid?'Inválido':r.review?(r.topicFlag?'Revisar menção ao tema anterior':'Revisar resposta'):r.exact===undefined?'Velocidade':r.exact?'Acerto':'Divergente'}</Text>

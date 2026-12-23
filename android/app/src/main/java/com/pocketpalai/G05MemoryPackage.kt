@@ -3,6 +3,7 @@ package com.pocketpal
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Debug
+import android.os.SystemClock
 import com.facebook.react.TurboReactPackage
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
@@ -13,34 +14,76 @@ import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.pocketpal.specs.NativeG05MemorySpec
 import java.io.File
+import java.io.IOException
 
 @ReactModule(name = NativeG05MemorySpec.NAME)
 class G05MemoryModule(context: ReactApplicationContext) : NativeG05MemorySpec(context) {
   override fun getName(): String = NativeG05MemorySpec.NAME
 
-  // VmRSS is optional. Some OEMs restrict procfs, even for the caller.
-  private fun rssBytes(): Double? = runCatching {
-    File("/proc/self/status").useLines { lines ->
-      lines.firstOrNull { it.startsWith("VmRSS:") }
-          ?.substringAfter(':')?.substringBefore("kB")?.trim()
-          ?.toLongOrNull()?.takeIf { it > 0L }?.times(1024.0)
+  private data class Snapshot(
+      val pssKiB: Long,
+      val rssKiB: Long?,
+      val swapPssKiB: Long?,
+      val source: String
+  )
+
+  private fun readKiB(line: String): Long? {
+    val field = line.substringAfter(':').trim()
+    if (!field.endsWith("kB")) return null
+    return field.removeSuffix("kB").trim().toLongOrNull()?.takeIf { it >= 0L }
+  }
+
+  // One kernel snapshot. Pss counts resident pages; SwapPss is separate.
+  private fun rollup(): Snapshot? {
+    var pss: Long? = null
+    var rss: Long? = null
+    var swap: Long? = null
+    try {
+      File("/proc/self/smaps_rollup").bufferedReader().useLines { lines ->
+        for (line in lines) {
+          when {
+            line.startsWith("Pss:") -> pss = readKiB(line)
+            line.startsWith("Rss:") -> rss = readKiB(line)
+            line.startsWith("SwapPss:") -> swap = readKiB(line)
+          }
+        }
+      }
+    } catch (_: IOException) {
+      return null
+    } catch (_: SecurityException) {
+      return null
     }
-  }.getOrNull()
+    val p = pss ?: return null
+    val r = rss ?: return null
+    if (p <= 0L || p > r) return null
+    return Snapshot(p, r, swap, "smaps_rollup")
+  }
+
+  // Android's aggregate can include swap. Never pair it with an unrelated VmRSS.
+  private fun androidSnapshot(): Snapshot {
+    val info = Debug.MemoryInfo()
+    Debug.getMemoryInfo(info)
+    val pss = info.totalPss.toLong()
+    check(pss > 0L) { "PSS indisponível" }
+    return Snapshot(pss, null, null, "android_total_pss")
+  }
 
   override fun sample(promise: Promise) {
     try {
-      // Read the current process directly. ActivityManager.getProcessMemoryInfo
-      // can return the previous value for successive requests on Android Q+.
-      val pssKb = Debug.getPss()
-      check(pssKb > 0L) { "PSS indisponível" }
-      val rss = rssBytes()
+      val start = SystemClock.elapsedRealtimeNanos()
+      val snapshot = rollup() ?: androidSnapshot()
       val manager = reactApplicationContext
           .getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
       val system = ActivityManager.MemoryInfo()
       manager.getMemoryInfo(system)
       promise.resolve(Arguments.createMap().apply {
-        putDouble("pssBytes", pssKb * 1024.0)
-        if (rss == null) putNull("rssBytes") else putDouble("rssBytes", rss)
+        putString("source", snapshot.source)
+        putDouble("sampleMs", (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0)
+        putDouble("pssBytes", snapshot.pssKiB * 1024.0)
+        val rss = snapshot.rssKiB
+        if (rss == null) putNull("rssBytes") else putDouble("rssBytes", rss * 1024.0)
+        val swap = snapshot.swapPssKiB
+        if (swap == null) putNull("swapPssBytes") else putDouble("swapPssBytes", swap * 1024.0)
         putDouble("availableBytes", system.availMem.toDouble())
         putDouble("totalBytes", system.totalMem.toDouble())
       })

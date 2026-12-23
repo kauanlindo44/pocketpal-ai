@@ -1,7 +1,7 @@
 name: Moto G05 offline
 on:
   push:
-    branches: [experiment/jarvis-m3]
+    branches: [experiment/jarvis-m3-2]
     paths: ['android/**', 'src/**', 'scripts/m3.test.cjs', 'scripts/context.test.cjs', 'src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
   workflow_dispatch:
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.21.0'
-      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs
+      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs scripts/dialogues.test.cjs scripts/stability.test.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -107,7 +107,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.abi == 'arm64-v8a'
         with:
-          name: PocketPal-G05-M3
+          name: PocketPal-G05-M32
           path: |
             PocketPal-G05.apk
             SHA256.txt
@@ -130,6 +130,7 @@ jobs:
           name: Emulador-M3
           path: |
             G05-M3.png
+            Filtro.png
             falha.png
             g05.xml
   regression:

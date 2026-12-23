@@ -1,23 +1,35 @@
-// Only anonymous counters for the latest local turn. No prompts or answers.
-let enabled = false;
-let last = null;
-let message = null;
-function begin(input, kept, selectionMs, reason) {
-  last = {input, kept, selectionMs, reason, queueMs:null, frameMs:null};
-  message = null;
+// In-memory counters only. Never export message ids, text or model paths.
+let enabled=false, last=null, message=null, bound=null;
+const samples=[];
+function clear() { last=null; message=null; bound=null; }
+function begin(input,kept,selectionMs,reason) {
+  clear();
+  last={input,kept,selectionMs,reason,queueMs:null,frameMs:null,firstDeltaMs:null};
+}
+function bind(id) {
+  if(!last) return;
+  bound=id;
+  last.startedAt=performance.now();
 }
 function queue(id) {
-  if (!last || message !== null) return;
-  message = id;
-  last.queuedAt = performance.now();
+  if (!last || message!==null || (bound!==null && id!==bound)) return;
+  message=id;
+  last.queuedAt=performance.now();
+  if(last.startedAt!=null) last.firstDeltaMs=last.queuedAt-last.startedAt;
 }
 function applied(id) {
-  if (!last || message !== id || last.queueMs !== null) return;
-  const target = last;
-  const t = performance.now();
-  target.queueMs = t - target.queuedAt;
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => {target.frameMs = performance.now() - t;});
+  if (!last || message!==id || last.queueMs!==null) return;
+  const target=last;
+  const t=performance.now();
+  target.queueMs=t-target.queuedAt;
+  if(typeof requestAnimationFrame==='function') {
+    requestAnimationFrame(()=>{target.frameMs=performance.now()-t;});
   }
+  samples.push(target);
+  if(samples.length>8)samples.shift();
 }
-module.exports = {begin,queue,applied,read:()=>last,enabled:()=>enabled,set:v=>{enabled=v;}};
+function snapshot() {
+  return samples.map(({queueMs,frameMs,firstDeltaMs,selectionMs,input,kept,reason})=>
+    ({queueMs,frameMs,firstDeltaMs,selectionMs,input,kept,reason}));
+}
+module.exports={begin,bind,clear,queue,applied,snapshot,read:()=>last,enabled:()=>enabled,set:v=>{enabled=v;}};
