@@ -2,7 +2,7 @@ name: Moto G05 offline
 on:
   push:
     branches: [experiment/moto-g05-benchmark]
-    paths: ['src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/g05/**']
+    paths: ['src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
           java-version: '17'
       - run: yarn install --frozen-lockfile
       - run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
-      - run: yarn jest --runInBand --passWithNoTests BenchmarkScreen
+      - run: yarn jest --runInBand --coverage=false BenchmarkScreen
       - name: Create dummy google-services.json for CI
         run: |
           cat > android/app/google-services.json << 'EOL'
@@ -75,6 +75,7 @@ jobs:
         working-directory: android
         run: |
           sed -i 's/applicationId "com.pocketpalai"/applicationId "com.pocketpalai.g05"/' app/build.gradle
+          sed -i 's/>PocketPal</>PocketPal G05</' app/src/main/res/values/strings.xml
           ./gradlew assembleProdRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2
           cp app/build/outputs/apk/prod/release/app-prod-release.apk ../PocketPal-G05.apk
       - name: Verify signature, package and bundle
@@ -93,3 +94,13 @@ jobs:
           path: |
             PocketPal-G05.apk
             SHA256.txt
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+      - run: yarn install --frozen-lockfile
+      - run: yarn test --coverage --maxWorkers=2
