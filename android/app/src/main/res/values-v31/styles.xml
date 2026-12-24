@@ -1,0 +1,6 @@
+<resources>
+    <style name="AppTheme" parent="JarvisBaseTheme">
+        <item name="android:windowSplashScreenBackground">@color/jarvis_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/jarvis_orbit</item>
+    </style>
+</resources>

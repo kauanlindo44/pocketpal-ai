@@ -1192,6 +1192,19 @@ export const ChatView = observer(
         }, 0),
       [messages],
     );
+    // JARVIS reuses the existing draft, undo, model and send pipelines.
+    const [fullComposer,setFullComposer]=React.useState(false);
+    React.useEffect(()=>{
+      if (messages.length || chatSessionStore.activeSessionId) setFullComposer(false);
+    },[messages.length, chatSessionStore.activeSessionId]);
+    if (require('../../jarvis/edition') && !messages.length && !fullComposer &&
+        !activePal && !customContent && !initialInputText && !voiceModeStore.isOpen &&
+        !inputImages.length && !isStreaming && !isAgentActive && !isPickerVisible) {
+      const {Home}=require('../../jarvis/Home');
+      return <Home text={inputText} change={setInputText} send={wrappedOnSendPress}
+        advanced={()=>{Keyboard.dismiss(); setFullComposer(true);}} />;
+    }
+
     // ============ COMPONENT RENDER ============
     return (
       <UserContext.Provider value={user}>

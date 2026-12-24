@@ -14,6 +14,10 @@ export const ChatHeaderTitle: React.FC = observer(() => {
     session => session.id === activeSessionId,
   );
   const activeModel = modelStore.activeModel;
+  if (require('../../jarvis/edition')) {
+    const {Compact}=require('../../jarvis/Home');
+    return <Compact />;
+  }
 
   return (
     <View style={styles.container}>

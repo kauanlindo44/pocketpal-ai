@@ -68,6 +68,16 @@ class G05MemoryModule(context: ReactApplicationContext) : NativeG05MemorySpec(co
     return Snapshot(pss, null, null, "android_total_pss")
   }
 
+  override fun internetAvailable(promise: Promise) {
+    try {
+      val manager = reactApplicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+      val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+      promise.resolve(caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true)
+    } catch (e: Exception) {
+      promise.reject("JARVIS_NETWORK", "Rede indisponível", e)
+    }
+  }
+
   override fun sample(promise: Promise) {
     try {
       val start = SystemClock.elapsedRealtimeNanos()

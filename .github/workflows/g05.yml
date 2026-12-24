@@ -1,8 +1,8 @@
-name: Moto G05 offline
+name: JARVIS M4 Android
 on:
   push:
-    branches: [experiment/jarvis-m3-2]
-    paths: ['android/**', 'src/**', 'scripts/m3.test.cjs', 'scripts/context.test.cjs', 'src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
+    branches: [experiment/jarvis-m4]
+    paths: ['scripts/jarvis*', 'android/**', 'src/**', 'scripts/m3.test.cjs', 'scripts/context.test.cjs', 'src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.21.0'
-      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs scripts/dialogues.test.cjs scripts/stability.test.cjs
+      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs scripts/dialogues.test.cjs scripts/stability.test.cjs scripts/jarvis.test.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -42,7 +42,7 @@ jobs:
               "client_info": {
                 "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
                 "android_client_info": {
-                  "package_name": "com.pocketpalai.g05"
+                  "package_name": "br.com.jh.jarvis"
                 }
               },
               "api_key": [{
@@ -75,16 +75,9 @@ jobs:
           GOOGLE_WEB_CLIENT_ID=dummy-web-client-id.apps.googleusercontent.com
           EOL
 
-      - name: Abrir diretamente o painel no emulador de teste
-        if: matrix.abi == 'x86_64'
-        run: |
-          sed -i 's@return <OnboardingStack />;@const Lab = require("./src/experimental/G05Panel").default; return <Lab disabled={false} />;@' App.tsx
-          sed -i 's/const \[open,setOpen\]=useState(false)/const [open,setOpen]=useState(true)/' src/experimental/G05Panel.js
-      - name: Build G05 M3
+      - name: Build JARVIS M4
         working-directory: android
         run: |
-          sed -i 's/applicationId "com.pocketpalai"/applicationId "com.pocketpalai.g05"/' app/build.gradle
-          sed -i 's/>PocketPal</>PocketPal G05</' app/src/main/res/values/strings.xml
           set -o pipefail
           build() { ./gradlew assembleProdRelease -PreactNativeArchitectures=${{ matrix.abi }} --max-workers=2; }
           if ! build 2>&1 | tee "$RUNNER_TEMP/g05-build.log"; then
@@ -93,23 +86,24 @@ jobs:
             sed -i '/foojay-resolver-convention/d' ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
             build
           fi
-          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../PocketPal-G05.apk
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../JARVIS-M4.apk
       - name: Verify signature, package and bundle
         run: |
           BT="$ANDROID_HOME/build-tools/37.0.0"
-          "$BT/apksigner" verify --verbose PocketPal-G05.apk
-          "$BT/aapt" dump badging PocketPal-G05.apk > package.txt
-          grep "package: name='com.pocketpalai.g05'" package.txt
-          unzip -Z1 PocketPal-G05.apk > files.txt
+          "$BT/apksigner" verify --verbose --print-certs JARVIS-M4.apk > cert.txt
+          grep -i 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' cert.txt
+          "$BT/aapt" dump badging JARVIS-M4.apk > package.txt
+          grep "package: name='br.com.jh.jarvis'" package.txt
+          unzip -Z1 JARVIS-M4.apk > files.txt
           grep '^assets/index.android.bundle$' files.txt
           grep '^lib/${{ matrix.abi }}/.*llama.*so$' files.txt
-          sha256sum PocketPal-G05.apk > SHA256.txt
+          sha256sum JARVIS-M4.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         if: matrix.abi == 'arm64-v8a'
         with:
-          name: PocketPal-G05-M32
+          name: JARVIS-M4
           path: |
-            PocketPal-G05.apk
+            JARVIS-M4.apk
             SHA256.txt
       - name: Preparar KVM
         if: matrix.abi == 'x86_64'
@@ -123,16 +117,14 @@ jobs:
           api-level: 34
           arch: x86_64
           disable-animations: true
-          script: bash scripts/g05-emulator.sh
+          script: bash scripts/jarvis-emulator.sh
       - uses: actions/upload-artifact@v4
         if: always() && matrix.abi == 'x86_64'
         with:
-          name: Emulador-M3
+          name: JARVIS-Emulador
           path: |
-            G05-M3.png
-            Filtro.png
-            falha.png
-            g05.xml
+            *.png
+            site.xml
   regression:
     if: "!startsWith(github.event.head_commit.message, '[emulator]')"
     runs-on: ubuntu-latest

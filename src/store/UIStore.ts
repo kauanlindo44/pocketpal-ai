@@ -1,4 +1,4 @@
-import {Appearance} from 'react-native';
+import {Appearance, Platform} from 'react-native';
 
 import {makePersistable} from 'mobx-persist-store';
 import {makeAutoObservable, runInAction} from 'mobx';
@@ -34,12 +34,14 @@ export class UIStore {
   // This is a flag to auto-navigate to the chat page after loading a model
   autoNavigatetoChat = true;
 
-  //colorScheme = useColorScheme();
+  // JARVIS defaults for a fresh Android install. MobX hydration restores
+  // saved language and theme choices instead of resetting them on launch.
   colorScheme: 'light' | 'dark' =
-    Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
+    Platform?.OS === 'android' || Appearance.getColorScheme() === 'dark'
+      ? 'dark'
+      : 'light';
 
-  // Current selected language (default to English)
-  _language: AvailableLanguage = 'en';
+  _language: AvailableLanguage = Platform?.OS === 'android' ? 'pt_BR' : 'en';
 
   // List of supported languages (derived from locales registry)
   get supportedLanguages(): readonly AvailableLanguage[] {
@@ -64,7 +66,7 @@ export class UIStore {
   // Onboarding flow gating: persisted; default false on a fresh install.
   // Once flipped true, the OnboardingStack never re-mounts in this app
   // lifetime.
-  hasCompletedOnboarding: boolean = false;
+  hasCompletedOnboarding: boolean = !!require('../jarvis/edition');
 
   // Frozen at onboarding completion; consumed by future Homepage
   // pal-suggestion surfaces. Never re-edited after the single write in

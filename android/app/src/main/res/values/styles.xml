@@ -1,9 +1,13 @@
 <resources>
-
-    <!-- Base application theme. -->
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+    <color name="jarvis_night">#020A11</color>
+    <style name="JarvisBaseTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/jarvis_night</item>
+        <item name="android:navigationBarColor">@color/jarvis_night</item>
+        <item name="android:windowBackground">@color/jarvis_night</item>
     </style>
-
+    <style name="AppTheme" parent="JarvisBaseTheme">
+        <item name="android:windowBackground">@drawable/jarvis_launch</item>
+    </style>
 </resources>

@@ -585,16 +585,16 @@
     "typical_p": "Ative a amostragem tipicamente local com o parâmetro p. 1.0 significa desativado"
   },
   "about": {
-    "screenTitle": "Sobre o App",
-    "description": "Um app que traz modelos de linguagem diretamente para o seu celular. Construído sobre o llama.cpp e o llama.rn.",
-    "supportProject": "Apoie o Projeto",
-    "supportProjectDescription": "Se você gosta de usar o PocketPal AI, considere apoiar o projeto:",
+    "screenTitle": "Sobre o JARVIS",
+    "description": "JARVIS é um projeto independente baseado no PocketPal AI, distribuído sob a licença MIT. A geração local usa llama.cpp e llama.rn.",
+    "supportProject": "Projeto original",
+    "supportProjectDescription": "Conheça o projeto PocketPal AI no GitHub.",
     "githubButton": "Dar uma estrela no GitHub",
     "orBy": "ou",
     "versionCopiedTitle": "Versão copiada",
     "versionCopiedDescription": "As informações de versão foram copiadas para a área de transferência",
     "tour": "Tour",
-    "tourDescription": "Reveja as telas de boas-vindas para ver o que o PocketPal AI oferece.",
+    "tourDescription": "Reveja a introdução ao JARVIS.",
     "showIntroButton": "Mostrar introdução novamente",
     "privacyPolicy": "Política de Privacidade",
     "termsOfService": "Termos de Serviço",
@@ -688,18 +688,18 @@
       "elapsed": "{{seconds}}s"
     },
     "chatEmptyPlaceholder": {
-      "noModelsTitle": "Nenhum Modelo Disponível",
-      "noModelsDescription": "Baixe um modelo para começar a conversar com o PocketPal",
-      "noModelsButton": "Baixar Modelo",
-      "activateModelTitle": "Ative um Modelo para Começar",
-      "activateModelDescription": "Selecione o modelo e baixe-o. Após o download, toque em Carregar ao lado do modelo e comece a conversar.",
-      "activateModelButton": "Selecionar Modelo",
+      "noModelsTitle": "Escolha um modelo",
+      "noModelsDescription": "Importe um arquivo GGUF ou baixe um modelo para conversar offline.",
+      "noModelsButton": "Abrir modelos",
+      "activateModelTitle": "Carregue um modelo",
+      "activateModelDescription": "Em Modelos, toque em Carregar ao lado do modelo que deseja usar.",
+      "activateModelButton": "Selecionar modelo",
       "loading": "Carregando...",
       "gettingReadyTitle": "{{name}} está se preparando",
       "gettingReadyDescription": "Avisaremos assim que seu pal estiver pronto para conversar. Toque no banner no topo para ver o andamento."
     },
     "chatInput": {
-      "inputPlaceholder": "Mensagem",
+      "inputPlaceholder": "Mensagem para JARVIS",
       "thinkingToggle": {
         "enableThinking": "Ativar modo de raciocínio",
         "disableThinking": "Desativar modo de raciocínio",
@@ -800,7 +800,7 @@
       "inheritedSettingsFor": "Configurações herdadas para {{palName}}"
     },
     "chatHeaderTitle": {
-      "defaultTitle": "Chat"
+      "defaultTitle": "JARVIS"
     },
     "fileMessage": {
       "fileButtonAccessibilityLabel": "Arquivo"
@@ -847,8 +847,8 @@
       "viewOnHuggingFace": "Ver Modelo no HF ↗"
     },
     "headerRight": {
-      "deleteChatTitle": "Excluir Chat",
-      "deleteChatMessage": "Tem certeza de que deseja excluir este chat?",
+      "deleteChatTitle": "Excluir conversa",
+      "deleteChatMessage": "Excluir esta conversa?",
       "generationSettings": "Configurações de geração",
       "model": "Modelo",
       "duplicateChatHistory": "Duplicar histórico de chat",
@@ -1058,23 +1058,23 @@
     },
     "sidebarContent": {
       "menuItems": {
-        "chat": "Chat",
+        "chat": "Conversas",
         "models": "Modelos",
-        "pals": "Pals",
-        "benchmark": "Benchmark",
+        "pals": "Assistentes",
+        "benchmark": "Laboratório",
         "settings": "Configurações",
-        "appInfo": "Sobre o App",
-        "testCompletion": "Testar Completação"
+        "appInfo": "Sobre o JARVIS",
+        "testCompletion": "Testar geração"
       },
-      "deleteChatTitle": "Excluir Chat",
-      "deleteChatMessage": "Tem certeza de que deseja excluir este chat?",
+      "deleteChatTitle": "Excluir conversa",
+      "deleteChatMessage": "Excluir esta conversa?",
       "select": "Selecionar",
       "nSelected": "{{count}} selecionado(s)",
-      "selectAll": "Selecionar Tudo",
-      "deselectAll": "Desmarcar Tudo",
+      "selectAll": "Selecionar tudo",
+      "deselectAll": "Desmarcar tudo",
       "exportCount": "Exportar ({{count}})",
       "deleteCount": "Excluir ({{count}})",
-      "bulkDeleteTitle": "Excluir Sessões de Chat",
+      "bulkDeleteTitle": "Excluir conversas",
       "bulkDeleteMessage": "Excluir {{count}} sessão(ões) de chat? Esta ação não pode ser desfeita.",
       "bulkDeleteError": "Falha ao excluir sessões de chat. Tente novamente.",
       "exportError": "Falha ao exportar sessão de chat. Tente novamente.",
@@ -1286,7 +1286,7 @@
   },
   "camera": {
     "permissionTitle": "Permissão de Câmera Necessária",
-    "permissionMessage": "O PocketPal precisa de acesso à câmera para analisar imagens",
+    "permissionMessage": "O JARVIS precisa de acesso à câmera para analisar imagens",
     "requestingPermission": "Solicitando permissão de câmera...",
     "noDevice": "Nenhum dispositivo de câmera encontrado",
     "errorTitle": "Erro de Câmera",
@@ -1300,7 +1300,7 @@
   },
   "video": {
     "permissionTitle": "Permissão de Câmera Necessária",
-    "permissionMessage": "O PocketPal precisa de acesso à câmera para análise de vídeo",
+    "permissionMessage": "O JARVIS precisa de acesso à câmera para análise de vídeo",
     "requestingPermission": "Solicitando permissão de câmera...",
     "noDevice": "Nenhum dispositivo de câmera encontrado",
     "errorTitle": "Erro de Câmera",
@@ -1325,21 +1325,21 @@
     }
   },
   "screenTitles": {
-    "chat": "Chat",
+    "chat": "Conversas",
     "models": "Modelos",
-    "pals": "Pals (experimental)",
-    "benchmark": "Benchmark",
+    "pals": "Assistentes",
+    "benchmark": "Laboratório",
     "settings": "Configurações",
-    "appInfo": "Sobre o App",
-    "testCompletion": "Testar Completação"
+    "appInfo": "Sobre o JARVIS",
+    "testCompletion": "Testar geração"
   },
   "chat": {
     "conversationReset": "Conversa reiniciada!",
-    "modelNotLoaded": "Modelo não carregado. Inicialize o modelo.",
+    "modelNotLoaded": "Carregue um modelo para começar.",
     "completionFailed": "Falha na completação: ",
     "toolCallTruncated": "Chamada de ferramenta cortada — o modelo provavelmente ficou sem espaço. Tente um contexto maior ou uma requisição menor.",
     "loadingModel": "Carregando modelo ...",
-    "typeYourMessage": "Digite sua mensagem aqui",
+    "typeYourMessage": "Mensagem para JARVIS",
     "load": "Carregar",
     "goToModels": "Ir para Modelos",
     "readyToChat": "Pronto para conversar? Carregue o último modelo usado.",
@@ -1354,7 +1354,7 @@
     "contextFullEscalated": "Ainda sem espaço. Inicie um novo chat ou aumente o tamanho do contexto para continuar.",
     "contextFullHeavyTalent": "A conversa ficou sem espaço — {{talent}} costuma precisar de mais. Inicie um novo chat ou aumente o tamanho do contexto.",
     "contextBannerDismiss": "Dispensar",
-    "contextNewChat": "Novo chat",
+    "contextNewChat": "Nova conversa",
     "contextIncrease": "Aumentar contexto",
     "contextMoreRoom": "Mais espaço",
     "increaseContextTitle": "Dê mais espaço a este chat",
@@ -1659,7 +1659,7 @@
     "systemIosSettingsHint": "Adicione vozes em Ajustes > Acessibilidade > Conteúdo Falado > Vozes.",
     "systemLanguageSheetTitle": "Idioma da voz",
     "systemLanguageSearchPlaceholder": "Pesquisar idiomas",
-    "speakingNotificationTitle": "O PocketPal está falando",
+    "speakingNotificationTitle": "O JARVIS está falando",
     "speakingNotificationStop": "Parar",
     "speakingNotificationChannel": "Fala",
     "systemIosReadAndSpeakHint": "Adicione vozes em Ajustes > Acessibilidade > Leitura e Fala > Vozes."
@@ -1669,42 +1669,42 @@
     "skip": "Pular",
     "skipForNow": "Pular por agora",
     "splash": {
-      "brand": "PocketPal"
+      "brand": "JARVIS"
     },
     "screen1": {
-      "title": "Conheça seus pals.",
-      "titleAccent": "pals.",
-      "body": "Pequenos amigos inteligentes que vivem dentro do seu celular.\nVamos te ajudar a configurar - vai levar só um minuto.",
-      "cta": "Me Mostre Como Funciona",
-      "eyebrow": "Bem-vindo ao PocketPal"
+      "title": "Seu assistente pessoal.",
+      "titleAccent": "pessoal.",
+      "body": "Prepare o JARVIS para funcionar no seu celular, mesmo sem internet.",
+      "cta": "Configurar",
+      "eyebrow": "Bem-vindo ao JARVIS"
     },
     "screen2": {
-      "title": "A Qualquer Hora,\nEm Qualquer Lugar.",
-      "body": "Seus pals vivem dentro do seu celular.\nSem internet, sem sinal - eles funcionam em aviões, fora da rede, em vilarejos remotos.",
-      "highlight": "Sem internet, sem sinal",
+      "title": "Onde você estiver.",
+      "body": "Com um modelo instalado, você pode conversar offline até no modo avião.",
+      "highlight": "conversar offline",
       "cta": "Próximo",
-      "eyebrow": "A ideia",
-      "titleAccent": "A Qualquer Hora,"
+      "eyebrow": "Modo local",
+      "titleAccent": "estiver."
     },
     "screen3": {
-      "title": "Menores,\nmas seus.",
-      "titleAccent": "Menores,",
-      "body": "Os pals no seu celular são rápidos e privados - mas mais leves que a IA na nuvem. Pense em um companheiro de bolso, não em um oráculo onisciente.",
-      "highlight": "rápidos e privados",
+      "title": "Confira o que importa.",
+      "titleAccent": "importa.",
+      "body": "Modelos compactos podem errar. Confira as respostas antes de tomar decisões importantes.",
+      "highlight": "podem errar",
       "cta": "Entendi",
-      "eyebrow": "Um aviso"
+      "eyebrow": "Limites"
     },
     "screen4": {
-      "title": "Nada sai do seu celular.",
-      "titleAccent": "sai",
-      "body": "Sem contas. Sem nuvem. Sem rastreamento. Suas conversas continuam suas.",
-      "highlight": "Sem contas. Sem nuvem. Sem rastreamento.",
+      "title": "Você decide.",
+      "titleAccent": "decide.",
+      "body": "As conversas locais ficam no dispositivo. Recursos online podem enviar dados aos serviços que você escolher.",
+      "highlight": "ficam no dispositivo",
       "cta": "Começar",
-      "eyebrow": "Privacidade garantida"
+      "eyebrow": "Privacidade"
     },
     "screen5": {
-      "title": "Para que é o seu pal?",
-      "body": "Escolha o que você gostaria de discutir - vamos combinar um pal que se encaixe no seu celular.",
+      "title": "Como posso ajudar?",
+      "body": "Escolha um assunto para ver opções de assistente e modelo.",
       "topic": {
         "smartchat": "Chat Inteligente",
         "coding": "Programação",
@@ -1735,7 +1735,7 @@
         "balanced": "Equilibrado",
         "best": "Melhor"
       },
-      "subtitleTemplate": "{{name}} pensa usando um pequeno modelo de IA no seu celular - escolha um que se encaixe.",
+      "subtitleTemplate": "Escolha um modelo para {{name}} que caiba na memória do celular.",
       "pal": {
         "pip": {
           "body": "Encontramos o pal perfeito para você - um companheiro amigável para o dia a dia. Inteligente o suficiente para a maioria das coisas, leve o suficiente para qualquer celular."

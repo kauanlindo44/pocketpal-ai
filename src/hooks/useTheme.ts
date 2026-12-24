@@ -45,6 +45,14 @@ export const useTheme = (): Theme => {
       ...paperTheme,
       ...buildTheme({mode, language}),
     } as Theme;
+    if (mode === 'dark' && require('../jarvis/edition')) {
+      cached = {...cached, colors:{...cached.colors,
+        background:'#020A11', surface:'#06131E', surfaceVariant:'#10283A',
+        primary:'#55E5FF', onPrimary:'#02151E', primaryContainer:'#103A51',
+        onPrimaryContainer:'#D4F7FF', onSurface:'#F1F7FA', onBackground:'#F1F7FA',
+        onSurfaceVariant:'#C0D9E7', outline:'#588297',
+      }};
+    }
     byKey.set(key, cached);
   }
   return cached;
