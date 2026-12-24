@@ -11,6 +11,7 @@ import Storage from '@react-native-async-storage/async-storage';
 import {chatSessionStore as chat,modelStore as model} from '../store';
 import {ROUTES} from '../utils/navigationConstants';
 import {ModelOrigin} from '../utils/types';
+import {ModelPicker} from './ModelPicker';
 import {RadarPanel} from './RadarPanel';
 import native from '../specs/NativeG05Memory';
 const {daily,state}=require('./daily');
@@ -68,17 +69,15 @@ function Core({size,label,active,mini=false,network}){
 export const Compact=observer(function Compact(){
  const sig=useSignal(),nav=useNavigation();
  const local=savedLocal(model,ModelOrigin.REMOTE);
- const resume=()=>{
-  if(!model.engine&&local)prepare(model,ModelOrigin.REMOTE).catch(()=>{});
-  else nav.navigate(ROUTES.MODELS);
- };
- return <Pressable onPress={resume} accessibilityRole="button"  style={{flex:1,flexDirection:'row',alignItems:'center'}}>
+ const [picker,setPicker]=useState(false);
+ return <><Pressable onPress={()=>setPicker(true)} accessibilityLabel="Trocar modelo" accessibilityRole="button" style={{flex:1,flexDirection:'row',alignItems:'center'}}>
    <Core size={34} {...sig} mini/>
    <View style={{marginLeft:9,flex:1}}>
     <Text numberOfLines={1} style={{fontSize:14,letterSpacing:3,color:'#149eb6',fontWeight:'700'}}>JARVIS</Text>
-    <Text numberOfLines={1} style={{fontSize:12,color:'#829bab'}}>{!model.engine&&local&&!model.isContextLoading?'Ativar modelo salvo':sig.label} · {model.activeModel?.name||local?.name||sig.network}</Text>
+    <Text numberOfLines={1} style={{fontSize:12,color:'#829bab'}}>{!model.engine&&local&&!model.isContextLoading?'Escolher modelo':sig.label} · {model.activeModel?.name||local?.name||sig.network}</Text>
    </View>
- </Pressable>;
+ </Pressable>
+ {picker&&<ModelPicker close={()=>setPicker(false)} manage={()=>{setPicker(false);nav.navigate(ROUTES.MODELS);}}/>}</>;
 });
 function Action({icon,title,onPress,children}){
  return <Pressable accessibilityLabel={title} accessibilityRole="button" onPress={onPress}
@@ -126,7 +125,8 @@ export const Home=observer(function Home({text,change,send,advanced}){
   return ()=>{alive.current=false;};
  },[]);
  const local=savedLocal(model,ModelOrigin.REMOTE);
- const models=()=>{open(false);nav.navigate(ROUTES.MODELS);};
+ const [picker,setPicker]=useState(false);
+ const models=()=>{if(locked.current)return;Keyboard.dismiss();open(false);fail('');setPicker(true);};
  const personalize=async()=>{
   open(false);setDraft(name);setPrefError('');
   try{
@@ -183,7 +183,7 @@ export const Home=observer(function Home({text,change,send,advanced}){
      <Pressable accessibilityRole="button" onPress={models} style={[s.row,{backgroundColor:white,borderRadius:24,minHeight:48,paddingHorizontal:22}]}>
       <Text style={{color:night,fontWeight:'600',fontSize:15}}>Configurar IA</Text>
      </Pressable>
-     <Text style={{color:'#bbb',fontSize:14,lineHeight:20,textAlign:'center',marginTop:12}}>Já tem um arquivo GGUF? Use + em Modelos para importar. Caso contrário, baixe um modelo uma vez.</Text>
+     <Text style={{color:'#bbb',fontSize:14,lineHeight:20,textAlign:'center',marginTop:12}}>Baixe o Tucano ou importe seu arquivo GGUF para conversar offline.</Text>
     </View>}
   </ScrollView>
   <View style={{paddingBottom:typing?8:Math.max(24,safe.bottom+10),paddingHorizontal:12}}>
@@ -201,6 +201,7 @@ export const Home=observer(function Home({text,change,send,advanced}){
     </View>
    </View>
   </View>
+  {picker&&<ModelPicker close={()=>setPicker(false)} manage={()=>{setPicker(false);nav.navigate(ROUTES.MODELS);}}/>}
   <RadarPanel visible={radar} close={()=>setRadar(false)}/>
   <Modal visible={menu} transparent animationType="fade" onRequestClose={()=>open(false)}>
    <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>

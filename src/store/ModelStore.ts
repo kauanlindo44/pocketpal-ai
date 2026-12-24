@@ -2514,6 +2514,13 @@ class ModelStore {
       return await operationPromise;
     } finally {
       runInAction(() => {
+        // A failed or cancelled load must not block retry or resume.
+        if (this.loadingModel?.id !== model.id) {
+          return;
+        }
+        if (this.pendingModelId === model.id) {
+          this.pendingModelId = null;
+        }
         this.isContextLoading = false;
         this.loadingModel = undefined;
       });
@@ -2546,10 +2553,17 @@ class ModelStore {
 
     // Get all effective initialization settings BEFORE try block
     // so they're available for error reporting if initialization fails
-    const effectiveSettings = await this.getEffectiveContextInitParams(
+    const defaults = await this.getEffectiveContextInitParams(
       filePath,
       draftConfig,
     );
+    const effectiveSettings = filePath.includes('/models/local/jarvis/')
+      ? require('../jarvis/localModels').tucanoProfile(
+          filePath,
+          DeviceInfo.getModel(),
+          defaults,
+        )
+      : defaults;
 
     try {
       // Create properly versioned ContextInitParams
@@ -2618,6 +2632,8 @@ class ModelStore {
         this.activeRemoteBinding = undefined;
         this.activeContextSettings = contextInitParams;
         this.setActiveModel(model.id);
+        this.lastUsedModelId = model.id;
+        this.modelLoadError = null;
         this.pendingModelId = null;
       });
 
@@ -2678,10 +2694,6 @@ class ModelStore {
       });
 
       throw error;
-    } finally {
-      runInAction(() => {
-        this.lastUsedModelId = model.id;
-      });
     }
   }
 

@@ -58,3 +58,52 @@ snapshot
 grep -q 'Dominar o mundo' site.xml
 tap 'Modelos'
 adb exec-out screencap -p > Modelos.png
+grep -q 'Baixar Tucano 3' site.xml
+grep -q 'Gerenciar e importar' site.xml
+tap 'Gerenciar e importar'
+adb exec-out screencap -p > Gerenciador.png
+grep -Eiq 'modelo|model|GGUF|Hugging Face' site.xml
+
+# Fresh Android install, no personal data. Network is enabled for the
+# explicit model download only. Keep diagnostics for a blocked mirror.
+adb shell am force-stop br.com.jh.jarvis
+adb shell am start -W -n br.com.jh.jarvis/com.pocketpal.MainActivity
+sleep 8
+snapshot
+tap 'Modelos'
+adb shell svc wifi enable
+adb shell svc data enable
+sleep 6
+tap 'Baixar Tucano 3'
+for attempt in $(seq 1 55); do
+ if grep -Eq 'Ativar Tucano 3|Falha ao baixar|Arquivo incompleto|Download incompleto|Libere pelo menos' site.xml; then break; fi
+ sleep 4
+ snapshot || continue
+done
+adb shell svc wifi disable
+adb shell svc data disable
+adb exec-out screencap -p > Download.png
+if ! grep -q 'Ativar Tucano 3' site.xml; then
+ echo '::warning::Sem modelo no emulador. Verificar Download.png antes de aprovar o download.'
+ exit 0
+fi
+tap 'Ativar Tucano 3 · 0.5B Instruct'
+for attempt in $(seq 1 20); do
+ if grep -q 'Pronto' site.xml; then break; fi
+ sleep 2
+ snapshot || continue
+done
+adb exec-out screencap -p > Ativado.png
+grep -q 'Pronto' site.xml
+tap 'Mensagem para JARVIS'
+adb shell input text 'Diga%sapenas%sOi'
+snapshot
+tap 'Enviar'
+adb shell input keyevent KEYCODE_BACK
+for attempt in $(seq 1 30); do
+ sleep 2
+ snapshot || continue
+ if grep -q 'TTFT' site.xml; then break; fi
+done
+adb exec-out screencap -p > Resposta.png
+grep -q 'TTFT' site.xml

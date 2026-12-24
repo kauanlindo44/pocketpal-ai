@@ -54,7 +54,7 @@ export default function G05({disabled}) {
   const [busy,setBusy]=useState(false);
   const [cpu,setCpu]=useState(4);
   const [windowSize,setWindow]=useState(1024);
-  const [status,setStatus]=useState('Carregue um Gemma 3 1B IT local no seletor da tela anterior.');
+  const [status,setStatus]=useState('Ative um modelo local antes do teste. Use o mesmo modelo ao retomar.');
   const [rows,setRows]=useState([]);
   const lock=useRef(false);
   const cancel=useRef(false);
