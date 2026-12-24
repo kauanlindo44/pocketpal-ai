@@ -11,6 +11,7 @@ import Storage from '@react-native-async-storage/async-storage';
 import {chatSessionStore as chat,modelStore as model} from '../store';
 import {ROUTES} from '../utils/navigationConstants';
 import {ModelOrigin} from '../utils/types';
+import {RadarPanel} from './RadarPanel';
 import native from '../specs/NativeG05Memory';
 const {daily,state}=require('./daily');
 const {savedLocal,prepare}=require('./resume');
@@ -112,6 +113,7 @@ export const Home=observer(function Home({text,change,send,advanced}){
   return ()=>clearInterval(timer);
  },[sig.active]);
  const {quote,greeting}=daily(now,base);
+ const [radar,setRadar]=useState(false);
  const [menu,open]=useState(false),[busy,wait]=useState(false),[error,fail]=useState('');
  const [cinema,cinematic]=useState(false);
  const locked=useRef(false),alive=useRef(true),current=useRef(text);
@@ -179,12 +181,14 @@ export const Home=observer(function Home({text,change,send,advanced}){
     </View>
    </View>
   </View>
+  <RadarPanel visible={radar} close={()=>setRadar(false)}/>
   <Modal visible={menu} transparent animationType="fade" onRequestClose={()=>open(false)}>
    <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
     <Pressable accessibilityLabel="Fechar" style={{flex:1}} onPress={()=>open(false)}/>
     <ScrollView style={{maxHeight:'85%',backgroundColor:'#262626',borderTopLeftRadius:26,borderTopRightRadius:26}} contentContainerStyle={{padding:22,paddingBottom:safe.bottom+22}}>
      <Text style={{color:'#ccc',marginBottom:12}}>JARVIS · {label}{sig.network?' · Rede '+sig.network:''}</Text>
      {[
+      ['radar','Radar · Verificar dados',()=>{open(false);setRadar(true);}],
       ['account-outline','Personalizar saudação',personalize],
       ['palette-outline',cinema?'Usar visual simples':'Usar visual cinematográfico',()=>{cinematic(!cinema);Storage.setItem('jarvis.cinema',cinema?'0':'1').catch(()=>{});open(false);}],
       ['cube-outline','Modelos salvos e downloads',models],

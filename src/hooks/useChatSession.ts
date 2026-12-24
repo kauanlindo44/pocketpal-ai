@@ -187,7 +187,13 @@ const prepareCompletion = async ({
     telemetry.begin(count, chatMessages.length, performance.now() - started, reason);
   }
 
-  const messages = assembleMessages(systemMessages, systemPromptFragments, [
+  const radarEnabled =
+    require('../jarvis/edition') && modelStore.activeModel &&
+    modelStore.activeModel.origin !== ModelOrigin.REMOTE;
+  const fragments = radarEnabled
+    ? [...systemPromptFragments, require('../jarvis/radar').profile(message.text)]
+    : systemPromptFragments;
+  const messages = assembleMessages(systemMessages, fragments, [
     ...chatMessages,
     {role: 'user', content: userMessageContent},
   ]);

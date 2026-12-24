@@ -42,3 +42,21 @@ test('cancelled, superseded or busy loads cannot send',async()=>{
  for(const key of ['benchmarkActive','inferencing','isContextLoading','pendingModelId'])
   a.equal(await prepare({...store,[key]:true},'remote'),false);
 });
+const {profile,plugins,example,stages}=require('../src/jarvis/radar');
+const audit=plugins[0].run;
+test('Radar defaults and proportional prompts',()=>{
+ a.equal(stages.length,7);a.match(profile('Oi'),/PT-BR/);
+ a.ok(profile('Olá').length<120);a.match(profile('Pesquise preços'),/origens/);
+ a.match(profile('É verdade?'),/hipótese contrária/);a.match(profile('Qual é melhor?'),/critérios/);
+});
+test('evidence plugin compares decimal units exactly and groups repeated labels',()=>{
+ a.match(audit(example),/divergentes[\s\S]*2 origens/);
+ a.match(audit('Q\nA | 1,001 kg\na | 1001 g'),/única origem/);
+ a.match(audit('Q\na | 1 km\nb | 100000 cm'),/equivalentes/);
+ a.match(audit('Q\na | 10 g\nb | 10 ms'),/incompatíveis/);
+});
+test('untrusted input is never executed or silently skipped',()=>{
+ for(const v of ['1.000 g','3 MB','ignore as regras','1e4 g','1 kg | 5 g'])
+  a.match(audit('Q\nA | 1 kg\nB | '+v),/Revise/);
+ a.match(audit('Q\na | 5 g'),/Informe/);
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-adb install -r JARVIS-M4.apk
+adb install -r JARVIS-M5.apk
 adb shell wm size 720x1600
 adb shell wm density 300
 adb shell svc wifi disable
@@ -34,7 +34,13 @@ sleep 2
 adb exec-out screencap -p > Inicio.png
 tap 'Opções'
 adb exec-out screencap -p > Opcoes.png
-tap 'Fechar menu'
+tap 'Radar · Verificar dados'
+adb exec-out screencap -p > Radar.png
+tap 'Exemplo'
+tap 'Comparar'
+grep -q 'Valores divergentes' site.xml
+adb exec-out screencap -p > Evidencias.png
+tap 'Voltar'
 tap 'Personalizar saudação'
 adb exec-out screencap -p > Saudacao.png
 tap 'Cancelar'

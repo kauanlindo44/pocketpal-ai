@@ -1,7 +1,7 @@
-name: JARVIS M4 Android
+name: JARVIS M5 Android
 on:
   push:
-    branches: [experiment/jarvis-m4]
+    branches: [experiment/jarvis-m5]
     paths: ['scripts/jarvis*', 'android/**', 'src/**', 'scripts/m3.test.cjs', 'scripts/context.test.cjs', 'src/screens/BenchmarkScreen/BenchmarkScreen.tsx', 'src/experimental/**', 'scripts/g05.test.cjs', '.github/workflows/g05.yml']
   workflow_dispatch:
 permissions:
@@ -75,7 +75,7 @@ jobs:
           GOOGLE_WEB_CLIENT_ID=dummy-web-client-id.apps.googleusercontent.com
           EOL
 
-      - name: Build JARVIS M4
+      - name: Build JARVIS M5
         working-directory: android
         run: |
           set -o pipefail
@@ -86,24 +86,24 @@ jobs:
             sed -i '/foojay-resolver-convention/d' ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
             build
           fi
-          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../JARVIS-M4.apk
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../JARVIS-M5.apk
       - name: Verify signature, package and bundle
         run: |
           BT="$ANDROID_HOME/build-tools/37.0.0"
-          "$BT/apksigner" verify --verbose --print-certs JARVIS-M4.apk > cert.txt
+          "$BT/apksigner" verify --verbose --print-certs JARVIS-M5.apk > cert.txt
           grep -i 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' cert.txt
-          "$BT/aapt" dump badging JARVIS-M4.apk > package.txt
+          "$BT/aapt" dump badging JARVIS-M5.apk > package.txt
           grep "package: name='br.com.jh.jarvis'" package.txt
-          unzip -Z1 JARVIS-M4.apk > files.txt
+          unzip -Z1 JARVIS-M5.apk > files.txt
           grep '^assets/index.android.bundle$' files.txt
           grep '^lib/${{ matrix.abi }}/.*llama.*so$' files.txt
-          sha256sum JARVIS-M4.apk > SHA256.txt
+          sha256sum JARVIS-M5.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         if: matrix.abi == 'arm64-v8a'
         with:
-          name: JARVIS-M4
+          name: JARVIS-M5
           path: |
-            JARVIS-M4.apk
+            JARVIS-M5.apk
             SHA256.txt
       - name: Preparar KVM
         if: matrix.abi == 'x86_64'
