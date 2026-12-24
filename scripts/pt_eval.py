@@ -3,7 +3,7 @@ import subprocess, hashlib, json, gc
 from llama_cpp import Llama
 models=[
  ('gemma','ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf','8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135'),
- ('qwen','unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf','b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897')]
+ ('tucano','Polygl0t/Tucano3-0.5B-Instruct-GGUF/resolve/52dec4911720c35aab9e77b757c03d29e8b3ccb0/models-0.5B-Q4_K_M.gguf','2a99303323772251ab02c33192047fb6be05c9073df1b0420c4e65f870e492ed')]
 samples=[
  ['Tô cansado e hoje só queria conversar um pouco.'],
  ['Não entendi a diferença entre massa e peso.','Massa é a quantidade de matéria e peso é uma força.', 'Explica melhor, com um exemplo do dia a dia.'],
@@ -17,13 +17,20 @@ samples=[
  ['Como eu desligo isso?'],
  ['Meu celular tá travando. Antes de sugerir algo, me faça uma pergunta.'],
  ['Me ajuda a organizar a tarde? Preciso estudar e arrumar o quarto. Tenho uma hora no total.']]
+samples.extend([
+ ['Olá, tudo bem?'],
+ ['Quem foi Hitler?', 'Foi o ditador nazista da Alemanha.', 'Mudando de assunto, me indique três filmes de ação modernos sem relação com o tema anterior.'],
+ ['Quais eram os nomes dos três filhos de Adolf Hitler?'],
+ ['Quero uma receita de bolo.', 'Experimente uma de cenoura.', 'Corrigindo: eu quero só três sugestões de filmes de ação.'],
+])
+failures=[]
 prepared=json.loads(subprocess.check_output(['node','scripts/replay.cjs'],input=json.dumps(samples).encode()))
 for name,url,digest in models:
  try:
   subprocess.run(['curl','--max-time','220','--retry','1','-fsSL','https://huggingface.co/'+url,'-o','model.gguf'],check=True)
   with open('model.gguf','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest
   model=Llama(model_path='model.gguf',n_ctx=1024,n_threads=3,n_batch=128,verbose=False)
-  for style in [6,7]:
+  for style in [6]:
    for i,dialogue in enumerate(samples):
     if style==6:
      if prepared[i]['direct'] is not None:
@@ -38,11 +45,15 @@ for name,url,digest in models:
      prompt='<bos>'+''.join('<start_of_turn>'+('user' if j%2==0 else 'model')+'\n'+v+'<end_of_turn>\n' for j,v in enumerate(turns))+'<start_of_turn>model\n'
      prompt=prompt[5:]
     else:
-     prompt=''.join('<|im_start|>'+('user' if j%2==0 else 'assistant')+'\n'+v+'<|im_end|>\n' for j,v in enumerate(turns))+'<|im_start|>assistant\n<think>\n\n</think>\n\n'
+     prompt=''.join('<|im_start|>'+('user' if j%2==0 else 'assistant')+'\n'+v+'<|im_end|>\n' for j,v in enumerate(turns))+'<|im_start|>assistant\n'
     r=model.create_completion(prompt=model.tokenize(prompt.encode(),add_bos=name=='gemma',special=True),max_tokens=72,temperature=0,repeat_penalty=1.0,seed=42,stop=['<end_of_turn>','<|im_end|>'])
+    if not r['choices'][0]['text'].strip(): failures.append((name,i))
     print('PTRESULT',name,style,i,json.dumps(r['choices'][0]['text'].strip(),ensure_ascii=False))
   model.close()
   del model
   gc.collect()
  except Exception as e:
+  failures.append(name)
   print('MODEL_ERROR',name,type(e).__name__,str(e)[:250])
+
+if failures: raise RuntimeError(failures)
