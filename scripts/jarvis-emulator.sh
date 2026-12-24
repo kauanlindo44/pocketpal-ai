@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 adb install -r JARVIS-M5.apk
+if [ -f Gemma.gguf ]; then
+ adb push Gemma.gguf /sdcard/Download/Gemma.gguf
+ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Gemma.gguf
+fi
 adb shell wm size 720x1600
 adb shell wm density 300
 adb shell svc wifi disable
@@ -64,6 +68,21 @@ tap 'Gerenciar e importar'
 adb exec-out screencap -p > Gerenciador.png
 grep -Eiq 'modelo|model|GGUF|Hugging Face' site.xml
 
+if [ -f Gemma.gguf ]; then
+ tap 'Open menu'
+ tap 'Adicionar Modelo Local'
+ if ! grep -q 'Gemma.gguf' site.xml; then
+  if grep -q 'Show roots' site.xml; then tap 'Show roots'; else adb shell input tap 48 95; sleep 2; snapshot; fi
+  tap 'Downloads'
+ fi
+ tap 'Gemma.gguf'
+ for attempt in $(seq 1 25); do
+  sleep 2; snapshot || continue
+  if grep -q 'Gemma.gguf' site.xml && grep -q 'br.com.jh.jarvis' site.xml; then break; fi
+ done
+ adb exec-out screencap -p > Importado.png
+ sleep 3
+fi
 # Fresh Android install, no personal data. Network is enabled for the
 # explicit model download only. Keep diagnostics for a blocked mirror.
 adb shell am force-stop br.com.jh.jarvis
@@ -84,8 +103,8 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb exec-out screencap -p > Download.png
 if ! grep -q 'Ativar Tucano 3' site.xml; then
- echo '::warning::Sem modelo no emulador. Verificar Download.png antes de aprovar o download.'
- exit 0
+ echo '::error::Sem modelo no emulador. Verificar Download.png antes de aprovar o download.'
+ exit 1
 fi
 tap 'Ativar Tucano 3 · 0.5B Instruct'
 for attempt in $(seq 1 20); do
@@ -99,7 +118,7 @@ tap 'Mensagem para JARVIS'
 adb shell input text 'Diga%sapenas%sOi'
 snapshot
 tap 'Enviar'
-adb shell input keyevent KEYCODE_BACK
+cp site.xml chat-enviado.xml
 for attempt in $(seq 1 30); do
  sleep 2
  snapshot || continue
@@ -107,3 +126,20 @@ for attempt in $(seq 1 30); do
 done
 adb exec-out screencap -p > Resposta.png
 grep -q 'TTFT' site.xml
+
+cp site.xml chat-tucano.xml
+if [ -f Gemma.gguf ]; then
+ for label in 'Gemma.gguf' 'Tucano 3 · 0.5B Instruct'; do
+  tap 'Trocar modelo'
+  tap "Ativar $label"
+  for attempt in $(seq 1 25); do
+   sleep 2; snapshot || continue
+   if grep -q 'Pronto' site.xml && grep -q "$label" site.xml && ! grep -q 'Modelo de conversa' site.xml; then break; fi
+  done
+  grep -q 'Pronto' site.xml
+  grep -q "$label" site.xml
+  grep -q 'Diga apenas Oi' site.xml
+  if grep -q 'Modelo de conversa' site.xml; then exit 1; fi
+  adb exec-out screencap -p > "Troca-${label:0:5}.png"
+ done
+fi
