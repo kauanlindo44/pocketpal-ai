@@ -27,7 +27,7 @@ PY
  sleep 2
  snapshot
 }
-trap 'adb exec-out screencap -p > Diagnostico.png; adb logcat -d -s ReactNativeJS AndroidRuntime | tail -50' ERR
+trap 'adb exec-out screencap -p > Diagnostico.png; adb logcat -d -b crash | tail -65; adb logcat -d -s ReactNativeJS | tail -20' ERR
 for attempt in $(seq 1 18); do
  sleep 3
  snapshot || continue
@@ -69,7 +69,7 @@ adb exec-out screencap -p > Gerenciador.png
 grep -Eiq 'modelo|model|GGUF|Hugging Face' site.xml
 
 if [ -f Gemma.gguf ]; then
- tap 'Open menu'
+ if grep -q 'Open menu' site.xml; then tap 'Open menu'; else adb shell input tap 604 1514; sleep 2; snapshot; fi
  tap 'Adicionar Modelo Local'
  if ! grep -q 'Gemma.gguf' site.xml; then
   if grep -q 'Show roots' site.xml; then tap 'Show roots'; else adb shell input tap 48 95; sleep 2; snapshot; fi

@@ -106,6 +106,19 @@ jobs:
           path: |
             JARVIS-M5.apk
             SHA256.txt
+      - uses: actions/upload-artifact@v4
+        if: matrix.abi == 'x86_64'
+        with:
+          name: JARVIS-emulator-apk
+          retention-days: 3
+          path: |
+            JARVIS-M5.apk
+            SHA256.txt
+      - name: Stage a real second model for Android document import
+        if: matrix.abi == 'x86_64'
+        run: |
+          curl -fLsS --max-time 180 --retry 2 https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf -o Gemma.gguf
+          echo '8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135  Gemma.gguf' | sha256sum -c -
       - name: Preparar KVM
         if: matrix.abi == 'x86_64'
         run: |
@@ -117,6 +130,8 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          ram-size: 4096M
+          disk-size: 8192M
           disable-animations: true
           script: bash scripts/jarvis-emulator.sh
       - uses: actions/upload-artifact@v4
@@ -126,6 +141,7 @@ jobs:
           path: |
             *.png
             site.xml
+            chat-*.xml
   regression:
     if: "!startsWith(github.event.head_commit.message, '[emulator]') && !startsWith(github.event.head_commit.message, '[retest]')"
     runs-on: ubuntu-latest
@@ -159,14 +175,11 @@ jobs:
           [[ "$run_id" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" > build.json
           jq -e --arg ref "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" '.head_branch==$ref and .head_repository.full_name==$repo and .path==".github/workflows/g05.yml" and .event=="push"' build.json
-          gh run download "$run_id" -n JARVIS-M5
+          gh run download "$run_id" -n JARVIS-emulator-apk
           sha256sum -c SHA256.txt
           unzip -Z1 JARVIS-M5.apk > apk-files.txt
           grep '^lib/x86_64/librnllama.so' apk-files.txt
-      - name: Stage a real second model for Android document import
-        run: |
-          curl -fLsS --max-time 180 --retry 2 https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf -o Gemma.gguf
-          echo '8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135  Gemma.gguf' | sha256sum -c -
+          grep '^lib/x86_64/libreanimated.so' apk-files.txt
       - name: Prepare KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
