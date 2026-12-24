@@ -30,22 +30,35 @@ samples += [
  ['A reunião é amanhã às oito.', 'Entendi.', 'Na verdade é às nove.', 'Certo.', 'Que horas é a reunião? Responda só a hora.'],
  ['Qual vem antes de quinta-feira?'],
  ['Qual é a segunda letra da palavra casa?']]
+samples += [
+ ['Tenho uma calopsita chamada Lua.', 'Legal!', 'Qual é o nome da minha ave?'],
+ ['Que dia vem depois de sábado?'],
+ ['Uma bandeja tem 7 bolinhos, quantos bolinhos há em 9 bandejas?'],
+ ['Me dá um exemplo de uma palavra que rima com janela. Só uma.'],
+ ['Minha consulta é às 14h.', 'Tudo certo.', 'Corrigindo, ficou às 17h30.', 'Certo.', 'Que horas é a consulta?'],
+ ['Me sugere 3 hobbies baratos.', 'Ler, desenhar ou fazer caminhadas.', 'E o último, como começo?'],
+ ['Transforme 2,35 litros em ml'],
+ ['Meu cachorro se chama Max.', 'Que legal!', 'Como se chama meu cachorro?'],
+ ['Preciso sair às 16h. A viagem leva 45 minutos. Que horas chego?'],
+ ['Que horas são na minha cidade agora?'],
+ ['Reescreve de forma gentil: devolve meu livro amanhã.'],
+ ['Na lista de cores verde, amarelo e vermelho, qual é a cor do meio?']]
 prepared=json.loads(subprocess.check_output(['node','scripts/replay.cjs'],input=json.dumps(samples).encode()))
 for name,url,digest in models:
  try:
   subprocess.run(['curl','--max-time','220','--retry','1','-fsSL','https://huggingface.co/'+url,'-o','model.gguf'],check=True)
   with open('model.gguf','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest
   model=Llama(model_path='model.gguf',n_ctx=1024,n_threads=3,n_batch=128,verbose=False)
-  for style in [2,3]:
+  for style in [4,5]:
    for i,dialogue in enumerate(samples):
-    if style==2:
+    if style==4:
      if prepared[i]['direct'] is not None:
       print('PTLOCAL',name,style,i,json.dumps(prepared[i]['direct'],ensure_ascii=False))
       continue
      turns=prepared[i]['dialogue'][:]
     else:
      # Contrast with minimal instructions to detect regressions.
-     if i<12: continue
+     if i<24: continue
      turns=dialogue[:]
      turns[0]='JARVIS, PT-BR. Responda naturalmente. Distinga fato de hipótese. Não invente dados, fontes ou ações.\n\n'+turns[0]
     if name=='gemma':

@@ -52,6 +52,8 @@ function direct(text,history=[]){
  const q=fold(text);
  if(/^(?:qual (?:e )?a |como (?:esta|ta) (?:o |a )?|quanto (?:esta|ta) (?:o |a )?)?(?:temperatura|clima|previsao do tempo|cotacao do dolar)(?: (?:de|em|no|na) [a-z -]{2,40})? (?:agora|hoje|neste instante)\??$/.test(q))
    return q.includes('cotacao')?'Não consigo consultar o dólar ao vivo aqui. Se você me passar a cotação, posso calcular a conversão.':'Não consigo consultar o tempo ao vivo aqui. Se você me mandar a previsão, posso ajudar a interpretar.';
+ const practical=require('./practical').practical(text, history);
+ if(practical!==null)return practical;
  const value=arithmetic(text);
  if(value!==null)return String(value).replace('-', '−');
  const unit=conversion(text);
@@ -66,6 +68,10 @@ function guidance(text,history=[],prefs={}){
  if(prefs.style==='steps')prompt+=' Quando ensinar, explique em passos simples.';
  if(prefs.useName && typeof prefs.name==='string' && /^[a-zá-úç][a-zá-úç0-9_-]{0,21}$/i.test(prefs.name))
    prompt+=' Apelido do usuário: '+prefs.name+'. Use só quando natural.';
+ if(/^(?:reescrev|reformul|melhor[ae] (?:essa |esta )?(?:mensagem|frase)|me ajuda a escrever)/.test(q))
+   prompt+=' Escreva somente a mensagem em português, na voz de quem pediu. Preserve quem faz o quê, valores, prazos e sentido.';
+ if(!history.length && /(?:acabei de te contar|eu te disse|lembra do que|que eu falei)/.test(q))
+   prompt+=' Sem histórico disponível, diga que não tem essa informação e peça que a pessoa relembre.';
  const last=history[history.length-1];
  const choice=/^(?:a |o |quero a |prefiro a )?(primeir|segund|terceir|quart|quint)[oa](?: opcao)?[.!?]?$/.exec(q);
  if(choice && last?.role==='assistant' && typeof last.content==='string'){
