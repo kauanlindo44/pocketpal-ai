@@ -70,3 +70,48 @@ test('limites de dados em tempo real sem ferramentas',()=>{
  a.equal(direct('Como calcular a temperatura média de hoje?'),null);
  a.doesNotMatch(guidance('Hoje eu queria conversar'),/ao vivo/);
 });
+test('semana inteira e virada de semana',()=>{
+ const ds=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+ ds.forEach((day,i)=>{
+  a.equal(direct('Qual vem antes de '+day+'?'),ds[(i+6)%7]);
+  a.equal(direct('Que dia vem depois de '+day+'?'),ds[(i+1)%7]);
+ });
+ a.equal(direct('Qual dia vem antes de Natal?'),null);
+});
+test('quantidades só com os mesmos grupos e unidades',()=>{
+ a.equal(direct('Se uma caixa tem 6 lápis, quantos há em 4 caixas? Só o número.'),'24');
+ a.equal(direct('Cada saco contém 12 bolas, quantas bolas existem em 7 sacos?'),'84');
+ a.equal(direct('Cada saco contém 12 bolas, quantas bolas existem em 7 caixas?'),null);
+ a.equal(direct('Cada pote tem 5 moedas, quantos reais há em 6 potes?'),null);
+ a.equal(direct('Eu tinha 20 reais e gastei 7. Quanto sobrou? Responda só o valor.'),'R$ 13');
+ a.equal(direct('Tinha 120 reais e recebi 75 reais, quanto tenho agora?'),'R$ 195');
+ a.equal(direct('Tinha 8 reais e gastei 20. Quanto sobrou?'),null);
+});
+test('horários, correções, ambiguidade e isolamento',()=>{
+ const h=[{role:'user',content:'A reunião é amanhã às oito.'},{role:'assistant',content:'Certo.'},{role:'user',content:'Na verdade é às nove.'},{role:'assistant',content:'Ok.'}];
+ const q='Que horas é a reunião? Responda só a hora.';
+ a.equal(direct(q,selectHistory(h,q,1024).history),'9:00');
+ a.equal(direct('Que horas é o treino?',h),null);
+ a.equal(direct(q,[]),null);
+ h[2].content='Corrigindo, ficou às 18h45.';
+ a.equal(direct(q,h),'18:45');
+ h[2].content='Corrigindo, ficou às 25:76.';
+ a.equal(direct(q,h),null);
+ h[2].content='Mudei minha consulta para amanhã.';
+ a.equal(direct(q,h),null);
+});
+test('placar e reescrita',()=>{
+ a.match(direct('Quem ganhou o jogo que acabou de terminar?'),/ao vivo/);
+ a.equal(direct('Quem ganhou o jogo de xadrez de 1997?'),null);
+ a.match(guidance('reescreve pra mim: te pago hoje'),/Preserve/);
+});
+test('última correção explícita, sem atribuir frases da IA ao usuário',()=>{
+ const h=[{role:'user',content:'Minha bicicleta é verde.'},{role:'assistant',content:'Azul?'},{role:'user',content:'Na verdade é preta.'}];
+ a.equal(direct('De que cor é minha bicicleta?',h),'preta');
+ a.equal(direct('De que cor é minha bicicleta?',h.slice(0,2)),'verde');
+ a.equal(direct('De que cor é minha bicicleta?',[]),null);
+ a.equal(direct('De que cor é minha moto?',h),null);
+ a.equal(direct('Qual o nome da minha bicicleta?',h),null);
+ const n=[{role:'user',content:'Meu cão se chama Pudim.'},{role:'user',content:'Corrigindo, o nome dele é Rex.'}];
+ a.equal(direct('Qual é o nome do meu cão?',n),'Rex');
+});
