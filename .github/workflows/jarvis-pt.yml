@@ -1,0 +1,20 @@
+name: Conversa PT-BR em CPU
+on:
+  push:
+    branches: [experiment/jarvis-pt-eval]
+permissions:
+  contents: read
+jobs:
+  dialogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          CMAKE_BUILD_PARALLEL_LEVEL=3 CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_CURL=OFF -DLLAMA_CURL=OFF" python -m pip install --quiet llama-cpp-python==0.3.16 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+      - run: python -u scripts/pt_eval.py
