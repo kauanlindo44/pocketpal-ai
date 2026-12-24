@@ -17,15 +17,37 @@ samples=[
  ['Se uma caixa tem 6 lápis, quantos há em 4 caixas? Só o número.'],
  ['Explique a chuva em uma frase para uma criança.'],
  ['Meu gato se chama Tico.', 'Que legal!', 'Qual é o nome do meu gato?']]
+samples += [
+ ['Eu tinha 20 reais e gastei 7. Quanto sobrou? Responda só o valor.'],
+ ['Minha bicicleta é verde.', 'Entendi.', 'Na verdade é azul.', 'Certo.', 'De que cor é minha bicicleta?'],
+ ['Quero jantar sem carne.','Você prefere arroz ou macarrão?', 'Macarrão. Me dá uma ideia rápida.'],
+ ['Converte 1088g para kg'],
+ ['Seja breve. Qual é a capital de Portugal?'],
+ ['Gosto de filmes de ação.', 'Legal.', 'Mudando de assunto, o que é fotossíntese?'],
+ ['me ajuda a escrever uma msg pra avisar q vou chegar 10 min atrasado'],
+ ['Quem ganhou o jogo que acabou de terminar?'],
+ ['O que eu acabei de te contar sobre o meu cachorro?'],
+ ['A reunião é amanhã às oito.', 'Entendi.', 'Na verdade é às nove.', 'Certo.', 'Que horas é a reunião? Responda só a hora.'],
+ ['Qual vem antes de quinta-feira?'],
+ ['Qual é a segunda letra da palavra casa?']]
+prepared=json.loads(subprocess.check_output(['node','scripts/replay.cjs'],input=json.dumps(samples).encode()))
 for name,url,digest in models:
  try:
   subprocess.run(['curl','--max-time','220','--retry','1','-fsSL','https://huggingface.co/'+url,'-o','model.gguf'],check=True)
   with open('model.gguf','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest
   model=Llama(model_path='model.gguf',n_ctx=1024,n_threads=3,n_batch=128,verbose=False)
-  for style,instructions in enumerate(['JARVIS, PT-BR. Responda naturalmente. Distinga fato de hipótese. Não invente dados, fontes ou ações.', 'Você é JARVIS. Converse em português brasileiro, com naturalidade. Responda direto e sem títulos. Respeite a última correção. Sem internet, não invente dados atuais.']):
+  for style in [2,3]:
    for i,dialogue in enumerate(samples):
-    turns=dialogue[:]
-    turns[0]=instructions+'\n\n'+turns[0]
+    if style==2:
+     if prepared[i]['direct'] is not None:
+      print('PTLOCAL',name,style,i,json.dumps(prepared[i]['direct'],ensure_ascii=False))
+      continue
+     turns=prepared[i]['dialogue'][:]
+    else:
+     # Contrast with minimal instructions to detect regressions.
+     if i<12: continue
+     turns=dialogue[:]
+     turns[0]='JARVIS, PT-BR. Responda naturalmente. Distinga fato de hipótese. Não invente dados, fontes ou ações.\n\n'+turns[0]
     if name=='gemma':
      prompt='<bos>'+''.join('<start_of_turn>'+('user' if j%2==0 else 'model')+'\n'+v+'<end_of_turn>\n' for j,v in enumerate(turns))+'<start_of_turn>model\n'
      prompt=prompt[5:]
