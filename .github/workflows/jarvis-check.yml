@@ -2,7 +2,7 @@ name: Verificação isolada JARVIS
 on:
   push:
     branches: [experiment/jarvis-m4]
-    paths: ['.github/workflows/jarvis-check.yml']
+    paths: ['.github/workflows/jarvis-check.yml', 'scripts/__tests__/generate-app-icons.test.js']
 permissions:
   contents: read
 jobs:

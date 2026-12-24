@@ -939,13 +939,21 @@ describe('Android launcher resources', () => {
   const repoRoot = path.join(__dirname, '..', '..');
   const resRoot = path.join(repoRoot, ANDROID_RES);
 
-  it('keeps the manifest on both mipmap names', () => {
+  it('uses the JARVIS launcher for both shapes and resolves its resources', () => {
     const manifest = fs.readFileSync(
       path.join(repoRoot, 'android/app/src/main/AndroidManifest.xml'),
       'utf-8',
     );
-    expect(manifest).toContain('android:icon="@mipmap/ic_launcher"');
-    expect(manifest).toContain('android:roundIcon="@mipmap/ic_launcher_round"');
+    expect(manifest).toContain('android:icon="@mipmap/jarvis_launcher"');
+    expect(manifest).toContain('android:roundIcon="@mipmap/jarvis_launcher"');
+    const xml = relative => fs.readFileSync(path.join(resRoot, relative), 'utf8');
+    expect(xml('mipmap-anydpi/jarvis_launcher.xml')).toContain(
+      '@drawable/jarvis_orbit',
+    );
+    const adaptive = xml('mipmap-anydpi-v26/jarvis_launcher.xml');
+    expect(adaptive).toContain('@drawable/jarvis_orbit');
+    expect(adaptive).toContain('@color/jarvis_night');
+    expect(xml('drawable/jarvis_orbit.xml')).toContain('<vector');
   });
 
   it('resolves both names on anydpi-v26 and every legacy density, with no dark variant', () => {
