@@ -179,7 +179,7 @@ export default function G05({disabled}) {
       <Surface style={{flex:1,padding:18,paddingVertical:40}}>
         <Button onPress={close} disabled={busy}>Voltar ao benchmark</Button>
         <ScrollView>
-        <Text variant="titleLarge">G05 · Estabilidade 3.2</Text>
+        <Text variant="titleLarge">G05 · Conversa e desempenho</Text>
         {live && <Text>PSS atual · {fmt(live.pssBytes/1048576)} MiB no app ao abrir</Text>}
         {live && <Text>{live.comparable?'RSS '+fmt(live.rssBytes/1048576)+' MiB · leitura conjunta':'PSS do Android · RSS indisponível'}</Text>}
         <Text>{store.activeModel?.name || 'GGUF local'} · CPU</Text>

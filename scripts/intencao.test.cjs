@@ -115,3 +115,27 @@ test('última correção explícita, sem atribuir frases da IA ao usuário',()=>
  const n=[{role:'user',content:'Meu cão se chama Pudim.'},{role:'user',content:'Corrigindo, o nome dele é Rex.'}];
  a.equal(direct('Qual é o nome do meu cão?',n),'Rex');
 });
+test('relógio local e datas respeitam virada do ano',()=>{
+ const {deviceTime}=require('../src/jarvis/clock');
+ const time=new Date(2026,11,31,23,7);
+ a.equal(deviceTime('que horas sao na minha cidade agora',time),'Pelo relógio do aparelho, 23:07.');
+ a.equal(deviceTime('que dia e amanha',time),'sexta-feira, 01/01/2027.');
+ a.equal(deviceTime('que horas sao em paris',time),null);
+ a.match(direct('Que horas são?'),/aparelho/);
+});
+test('chegada e virada da meia-noite',()=>{
+ a.equal(direct('Preciso sair às 16h. A viagem leva 45 minutos. Que horas chego?'),'16:45.');
+ a.equal(direct('Vou sair às 23:40 e o trajeto dura 52 min. Quando vou chegar?'),'00:32 do dia seguinte.');
+ a.equal(direct('Saio às 18h80. A viagem leva 8 minutos. Que horas chego?'),null);
+});
+test('centro da lista, ordem e ambiguidades',()=>{
+ a.equal(direct('Na lista de cores verde, amarelo e vermelho, qual é a cor do meio?'),'amarelo');
+ a.equal(direct('Entre café, chá, suco, leite e água, qual o item central?'),'suco');
+ a.equal(direct('Entre pão, leite, mel e água, qual o item central?'),null);
+});
+test('pedidos simples preservam quem solicita e prazo',()=>{
+ a.equal(direct('Reescreve de forma gentil: devolve meu livro amanhã.'),'Você poderia me devolver meu livro amanhã, por favor?');
+ a.equal(direct('reescreve pra mim mais educado: me paga hj'),'Você poderia me pagar hoje, por favor?');
+ a.equal(direct('Reescreva de maneira gentil: me envia a foto domingo.'),'Você poderia me enviar a foto domingo, por favor?');
+ a.equal(direct('Reescreve mais educado: devolve para ele.'),null);
+});
