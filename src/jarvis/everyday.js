@@ -47,12 +47,30 @@ function position(text,history){
  }
  return null;
 }
+// Single-word lists and unambiguous polite requests. Never copy embedded markup.
+function simpleText(text){
+ const original=text.trim();
+ const middle=/^(?:na lista(?: de [a-zá-úç]+)?|entre)[: ]+([a-zá-úç-]+(?:, +[a-zá-úç-]+)+ e [a-zá-úç-]+),? qual (?:é )?(?:a cor|a palavra|o item|o nome|o elemento) (?:do meio|central)\??$/i.exec(original);
+ if(middle){
+   const words=middle[1].split(/, +| e /i);
+   if(words.length%2===1)return words[Math.floor(words.length/2)];
+ }
+ const polite=/^(?:reescrev[ae]|reformul[ae])(?: pra mim| para mim)? (?:de (?:forma|maneira) |mais )?(?:gentil|educad[ao]|polid[ao]):\s*(me paga|me pague|devolve|devolva|me devolve|me devolva|me manda|me mande|me envia|me envie)( [a-zá-úç0-9 -]{1,60})[.!]?$/i.exec(original);
+ if(polite){
+   const verb=fold(polite[1]);
+   const infinitive=verb.includes('pag')?'me pagar':verb.includes('devol')?'me devolver':verb.includes('mand')?'me mandar':'me enviar';
+   const rest=polite[2].replace(/\bhj\b/gi,'hoje').trimEnd();
+   if(/\b(nao|nunca|mas|diz|ignore|se|sem|ele|ela|nos|te|lhe|pra|para|por favor)\b/.test(fold(rest)))return null;
+   return 'Você poderia '+infinitive+rest+', por favor?';
+ }
+ return null;
+}
 function direct(text,history=[]){
  if(typeof text!=='string'||text.length>300)return null;
  const q=fold(text);
  if(/^(?:qual (?:e )?a |como (?:esta|ta) (?:o |a )?|quanto (?:esta|ta) (?:o |a )?)?(?:temperatura|clima|previsao do tempo|cotacao do dolar)(?: (?:de|em|no|na) [a-z -]{2,40})? (?:agora|hoje|neste instante)\??$/.test(q))
    return q.includes('cotacao')?'Não consigo consultar o dólar ao vivo aqui. Se você me passar a cotação, posso calcular a conversão.':'Não consigo consultar o tempo ao vivo aqui. Se você me mandar a previsão, posso ajudar a interpretar.';
- const practical=require('./practical').practical(text, history);
+ const practical=simpleText(text)??require('./practical').practical(text, history);
  if(practical!==null)return practical;
  const value=arithmetic(text);
  if(value!==null)return String(value).replace('-', '−');
@@ -73,6 +91,12 @@ function guidance(text,history=[],prefs={}){
  if(!history.length && /(?:acabei de te contar|eu te disse|lembra do que|que eu falei)/.test(q))
    prompt+=' Sem histórico disponível, diga que não tem essa informação e peça que a pessoa relembre.';
  const last=history[history.length-1];
+ if(/\b(ultimo|ultima|derradeir[oa])\b/.test(q)&&last?.role==='assistant'&&typeof last.content==='string'&&last.content.length<200){
+   const list=last.content.trim().replace(/[.!?]$/,'').split(/, +| ou | e /);
+   if(list.length>=3 && list.every(x=>/^[a-zá-úç -]{1,40}$/i.test(x))){
+    prompt+=' Retome a última opção, não a primeira.';
+   }
+ }
  const choice=/^(?:a |o |quero a |prefiro a )?(primeir|segund|terceir|quart|quint)[oa](?: opcao)?[.!?]?$/.exec(q);
  if(choice && last?.role==='assistant' && typeof last.content==='string'){
    const n=['primeir','segund','terceir','quart','quint'].indexOf(choice[1])+1;

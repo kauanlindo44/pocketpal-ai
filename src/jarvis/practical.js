@@ -1,4 +1,5 @@
 // Strict offline helpers. Ambiguous requests go to the assistant as usual.
+const {deviceTime,arrival}=require('./clock');
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const days=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const forms=days.map(x=>fold(x).replace('-feira',''));
@@ -36,7 +37,7 @@ function appointment(q,history){
  const recent=users.map(m=>typeof m.content==='string'?fold(m.content).replace(/[.!]$/,''):'');
  const correction=/^(?:na verdade|corrigindo|errei|correcao),? (?:(?:e|ficou|mudou) )?(?:para )?as ([\w:]+)$/.exec(recent[recent.length-1]||'');
  const original=recent[recent.length-(correction?2:1)]||'';
- const base=/^[ao] ([a-z]+) (?:e |ficou |sera )?(?:hoje |amanha )?as ([\w:]+)$/.exec(original);
+ const base=/^(?:a|o|minha|meu) ([a-z]+) (?:e |ficou |sera )?(?:hoje |amanha )?as ([\w:]+)$/.exec(original);
  if(!base||base[1]!==a[1]||hour(base[2])===null)return null;
  return hour(correction?correction[1]:base[2]);
 }
@@ -61,9 +62,9 @@ function recall(q,history){
  return base[2]!=='é'&&(!update||/nome|chama/i.test(latest))?word:null;
 }
 function practical(text,history=[]){
- const q=fold(text).replace(suffix,'').replace(/\s+/g,' ');
+ const q=fold(text).replace(suffix,'').trim().replace(/\s+/g,' ');
  if(/^(?:quem (?:ganhou|venceu)|qual (?:foi |e )?o (?:resultado|placar) d[ao]) (?:o |a )?(?:jogo|partida|corrida|final)(?: de hoje| de agora| que acabou(?: de terminar)?| agora| hoje)?$/.test(q))
   return 'Qual competição? Não consigo consultar resultados ao vivo aqui, mas posso comentar o placar se você me enviar.';
- return calendar(q)??quantities(q)??appointment(q,history)??recall(q,history);
+ return deviceTime(q)??arrival(q)??calendar(q)??quantities(q)??appointment(q,history)??recall(q,history);
 }
 module.exports={practical};

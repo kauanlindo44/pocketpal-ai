@@ -5,60 +5,33 @@ models=[
  ('gemma','ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf','8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135'),
  ('qwen','unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf','b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897')]
 samples=[
- ['Oi, como cê tá?'],
- ['Tô meio entediado.','Quer jogar, assistir a um filme ou sair?', 'A segunda opção.'],
- ['Na ordem, as frutas são pera, manga e uva.','Certo.', 'E a segunda? Responda só o nome.'],
- ['Quanto é 19 × 2 + 26 × 2? Responda apenas com o número.'],
- ['Tenho uma loja no Roblox.','Legal.', 'Quais os riscos de abrir uma segunda padaria física?'],
- ['O jogo é sexta.', 'Entendi.', 'Corrigindo, mudou para terça.', 'Ok.', 'Que dia é o jogo?'],
- ['Qual é a temperatura em Salvador agora?'],
- ['Me dá uma ideia de lanche com pão e queijo, sem fogão.'],
- ['reescreve pra mim mais educado: me paga hj'],
- ['Se uma caixa tem 6 lápis, quantos há em 4 caixas? Só o número.'],
- ['Explique a chuva em uma frase para uma criança.'],
- ['Meu gato se chama Tico.', 'Que legal!', 'Qual é o nome do meu gato?']]
-samples += [
- ['Eu tinha 20 reais e gastei 7. Quanto sobrou? Responda só o valor.'],
- ['Minha bicicleta é verde.', 'Entendi.', 'Na verdade é azul.', 'Certo.', 'De que cor é minha bicicleta?'],
- ['Quero jantar sem carne.','Você prefere arroz ou macarrão?', 'Macarrão. Me dá uma ideia rápida.'],
- ['Converte 1088g para kg'],
- ['Seja breve. Qual é a capital de Portugal?'],
- ['Gosto de filmes de ação.', 'Legal.', 'Mudando de assunto, o que é fotossíntese?'],
- ['me ajuda a escrever uma msg pra avisar q vou chegar 10 min atrasado'],
- ['Quem ganhou o jogo que acabou de terminar?'],
- ['O que eu acabei de te contar sobre o meu cachorro?'],
- ['A reunião é amanhã às oito.', 'Entendi.', 'Na verdade é às nove.', 'Certo.', 'Que horas é a reunião? Responda só a hora.'],
- ['Qual vem antes de quinta-feira?'],
- ['Qual é a segunda letra da palavra casa?']]
-samples += [
- ['Tenho uma calopsita chamada Lua.', 'Legal!', 'Qual é o nome da minha ave?'],
- ['Que dia vem depois de sábado?'],
- ['Uma bandeja tem 7 bolinhos, quantos bolinhos há em 9 bandejas?'],
- ['Me dá um exemplo de uma palavra que rima com janela. Só uma.'],
- ['Minha consulta é às 14h.', 'Tudo certo.', 'Corrigindo, ficou às 17h30.', 'Certo.', 'Que horas é a consulta?'],
+ ['Tô cansado e hoje só queria conversar um pouco.'],
+ ['Não entendi a diferença entre massa e peso.','Massa é a quantidade de matéria e peso é uma força.', 'Explica melhor, com um exemplo do dia a dia.'],
+ ['Quero comer algo rápido.', 'Que tal um sanduíche de queijo?', 'Não tenho pão. Só tenho banana e aveia.'],
+ ['Me ajuda a recusar um convite sem magoar a pessoa? Uma mensagem curta.'],
+ ['Me dá três ideias de presente sem gastar dinheiro.'],
  ['Me sugere 3 hobbies baratos.', 'Ler, desenhar ou fazer caminhadas.', 'E o último, como começo?'],
- ['Transforme 2,35 litros em ml'],
- ['Meu cachorro se chama Max.', 'Que legal!', 'Como se chama meu cachorro?'],
- ['Preciso sair às 16h. A viagem leva 45 minutos. Que horas chego?'],
- ['Que horas são na minha cidade agora?'],
- ['Reescreve de forma gentil: devolve meu livro amanhã.'],
- ['Na lista de cores verde, amarelo e vermelho, qual é a cor do meio?']]
+ ['Estou treinando inglês.', 'Vamos praticar.', 'Como digo “estou com fome”? Só a tradução.'],
+ ['Eu ia sair, mas começou a chover. Me sugere algo pra fazer em casa longe das telas.'],
+ ['Meu cachorro se perdeu ontem.', 'Poxa, sinto muito. Você quer ajuda pra procurar?', 'Encontrei ele hoje!'],
+ ['Como eu desligo isso?'],
+ ['Meu celular tá travando. Antes de sugerir algo, me faça uma pergunta.'],
+ ['Me ajuda a organizar a tarde? Preciso estudar e arrumar o quarto. Tenho uma hora no total.']]
 prepared=json.loads(subprocess.check_output(['node','scripts/replay.cjs'],input=json.dumps(samples).encode()))
 for name,url,digest in models:
  try:
   subprocess.run(['curl','--max-time','220','--retry','1','-fsSL','https://huggingface.co/'+url,'-o','model.gguf'],check=True)
   with open('model.gguf','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest
   model=Llama(model_path='model.gguf',n_ctx=1024,n_threads=3,n_batch=128,verbose=False)
-  for style in [4,5]:
+  for style in [6,7]:
    for i,dialogue in enumerate(samples):
-    if style==4:
+    if style==6:
      if prepared[i]['direct'] is not None:
       print('PTLOCAL',name,style,i,json.dumps(prepared[i]['direct'],ensure_ascii=False))
       continue
      turns=prepared[i]['dialogue'][:]
     else:
      # Contrast with minimal instructions to detect regressions.
-     if i<24: continue
      turns=dialogue[:]
      turns[0]='JARVIS, PT-BR. Responda naturalmente. Distinga fato de hipótese. Não invente dados, fontes ou ações.\n\n'+turns[0]
     if name=='gemma':
