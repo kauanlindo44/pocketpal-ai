@@ -16,5 +16,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          CMAKE_BUILD_PARALLEL_LEVEL=3 CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_CURL=OFF -DLLAMA_CURL=OFF" python -m pip install --quiet llama-cpp-python==0.3.16 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          curl -fsSL --retry 2 --max-time 150 https://github.com/ggml-org/llama.cpp/releases/download/b12292/llama-b12292-bin-ubuntu-x64.tar.gz -o llama.tar.gz
+          echo "ffaf53f17a4601493e6ffb5869c9f0c7d400bb7e124fe0096eee3b65a5862568  llama.tar.gz" | sha256sum -c -
+          mkdir bin-cpu
+          tar -xzf llama.tar.gz --strip-components=1 -C bin-cpu
       - run: python -u scripts/pt_eval.py
