@@ -27,11 +27,14 @@ trap 'adb exec-out screencap -p > Diagnostico.png; adb logcat -d -s ReactNativeJ
 for attempt in $(seq 1 18); do
  sleep 3
  snapshot || continue
- if grep -q 'Mensagem para JARVIS' site.xml; then break; fi
+ if grep -Eq 'Perguntar ao JARVIS|Mensagem para JARVIS' site.xml; then break; fi
 done
-grep -q 'Mensagem para JARVIS' site.xml
+grep -Eq 'Perguntar ao JARVIS|Mensagem para JARVIS' site.xml
 sleep 2
 adb exec-out screencap -p > Inicio.png
+tap 'Opções'
+adb exec-out screencap -p > Opcoes.png
+tap 'Fechar menu'
 tap 'Personalizar saudação'
 adb exec-out screencap -p > Saudacao.png
 tap 'Cancelar'

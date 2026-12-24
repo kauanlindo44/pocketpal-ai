@@ -21,3 +21,24 @@ test('states follow actual events only',()=>{
   a.equal(state({status:'executing_tool',tool}),label);a.equal(state({status:'idle',tool,ready:true}),'Pronto');
  }
 });
+const {savedLocal,prepare}=require('../src/jarvis/resume');
+const one={id:'a',isDownloaded:true},two={id:'b',isDownloaded:true};
+test('ignores missing files, servers and ambiguous choices',()=>{
+ a.equal(savedLocal({availableModels:[{...one,origin:'remote'},{...two,isDownloaded:false}]},'remote'),undefined);
+ a.equal(savedLocal({availableModels:[one,two]},'remote'),undefined);
+ a.equal(savedLocal({availableModels:[one]},'remote'),one);
+});
+test('reuse the last file once without downloading',async()=>{
+ let calls=0;
+ const store={lastUsedModelId:'b',availableModels:[one,two],selectModel(m){calls++;this.engine={};this.activeModelId=m.id;}};
+ a.ok(await prepare(store,'remote'));a.ok(await prepare(store,'remote'));
+ a.equal(calls,1);a.equal(store.activeModelId,'b');
+});
+test('cancelled, superseded or busy loads cannot send',async()=>{
+ const store={availableModels:[one],selectModel(){}};
+ a.equal(await prepare(store,'remote'),false);
+ store.selectModel=()=>{store.engine={};store.activeModelId='b';};
+ a.equal(await prepare(store,'remote'),false);
+ for(const key of ['benchmarkActive','inferencing','isContextLoading','pendingModelId'])
+  a.equal(await prepare({...store,[key]:true},'remote'),false);
+});

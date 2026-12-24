@@ -13,7 +13,8 @@ import {ROUTES} from '../utils/navigationConstants';
 import {ModelOrigin} from '../utils/types';
 import native from '../specs/NativeG05Memory';
 const {daily,state}=require('./daily');
-const cyan='#4ae9ff', night='#020a11', white='#f2f7fc', art=require('./core.webp');
+const {savedLocal,prepare}=require('./resume');
+const cyan='#4ae9ff', night='#171717', white='#f2f7fc', art=require('./core.webp');
 function useActivity(){
  const [active,set]=useState(AppState.currentState!=='background');
  const focused=useIsFocused();
@@ -64,19 +65,24 @@ function Core({size,label,active,mini=false,network}){
  </View>;
 }
 export const Compact=observer(function Compact(){
- const sig=useSignal();
- return <View style={{flex:1,flexDirection:'row',alignItems:'center'}}>
+ const sig=useSignal(),nav=useNavigation();
+ const local=savedLocal(model,ModelOrigin.REMOTE);
+ const resume=()=>{
+  if(!model.engine&&local)prepare(model,ModelOrigin.REMOTE).catch(()=>{});
+  else nav.navigate(ROUTES.MODELS);
+ };
+ return <Pressable onPress={resume} accessibilityRole="button"  style={{flex:1,flexDirection:'row',alignItems:'center'}}>
    <Core size={34} {...sig} mini/>
    <View style={{marginLeft:9,flex:1}}>
     <Text numberOfLines={1} style={{fontSize:14,letterSpacing:3,color:'#149eb6',fontWeight:'700'}}>JARVIS</Text>
-    <Text numberOfLines={1} style={{fontSize:12,color:'#829bab'}}>{sig.label} · {model.activeModel?.name||sig.network}</Text>
+    <Text numberOfLines={1} style={{fontSize:12,color:'#829bab'}}>{!model.engine&&local&&!model.isContextLoading?'Ativar modelo salvo':sig.label} · {model.activeModel?.name||local?.name||sig.network}</Text>
    </View>
- </View>;
+ </Pressable>;
 });
 function Action({icon,title,onPress,children}){
  return <Pressable accessibilityLabel={title} accessibilityRole="button" onPress={onPress}
    style={({pressed})=>[s.action,{opacity:pressed ? .58 : 1}]}>
-   <Icon name={icon} color={cyan} size={23}/>{children}
+   <Icon name={icon} color={white} size={23}/>{children}
  </Pressable>;
 }
 export const Home=observer(function Home({text,change,send,advanced}){
@@ -106,50 +112,92 @@ export const Home=observer(function Home({text,change,send,advanced}){
   return ()=>clearInterval(timer);
  },[sig.active]);
  const {quote,greeting}=daily(now,base);
- const size=Math.min(width,Math.max(160,(height-safe.top-safe.bottom)*.48),520);
- const models=()=>nav.navigate(ROUTES.MODELS);
- const drawer=()=>nav.openDrawer();
- const submit=()=>{
-  if(!model.engine){models();return;}
-  if(!text.trim()){input.current?.focus();return;}
-  if(!model.inferencing&&!model.isContextLoading)send({type:'text',text:text.trim()});
+ const [menu,open]=useState(false),[busy,wait]=useState(false),[error,fail]=useState('');
+ const [cinema,cinematic]=useState(false);
+ const locked=useRef(false),alive=useRef(true),current=useRef(text);
+ current.current=text;
+ useEffect(()=>{
+  alive.current=true;
+  Storage.getItem('jarvis.cinema').then(v=>{if(alive.current)cinematic(v==='1');}).catch(()=>{});
+  return ()=>{alive.current=false;};
+ },[]);
+ const local=savedLocal(model,ModelOrigin.REMOTE);
+ const models=()=>{open(false);nav.navigate(ROUTES.MODELS);};
+ const personalize=()=>{open(false);setDraft(name);edit(true);};
+ const submit=async()=>{
+  if(locked.current||model.isContextLoading)return;
+  if(!model.engine&&!local){models();return;}
+  const id=chat.activeSessionId;
+  locked.current=true;wait(true);fail('');
+  try{
+   const ok=await prepare(model,ModelOrigin.REMOTE);
+   if(!alive.current||!nav.isFocused()||id!==chat.activeSessionId||current.current!==text)return;
+   if(!ok){fail('Modelo indisponível. Confira os modelos salvos.');return;}
+   if(!text.trim()){input.current?.focus();return;}
+   await send({type:'text',text:text.trim()});
+  }catch{if(alive.current)fail('Não foi possível iniciar. Confira o modelo e tente novamente.');}
+  finally{locked.current=false;if(alive.current)wait(false);}
  };
- return <KeyboardAvoidingView behavior="padding" style={{flex:1,backgroundColor:night,paddingTop:safe.top,paddingBottom:Math.max(10,safe.bottom)}}>
+ const label=busy||model.isContextLoading?'Carregando…':model.engine?sig.label:local?'Salvo no aparelho':'Configurar IA';
+ return <KeyboardAvoidingView behavior="padding" style={{flex:1,backgroundColor:night,paddingTop:safe.top}}>
   <StatusBar barStyle="light-content" backgroundColor={night}/>
-  <View style={[s.row,{justifyContent:'space-between',paddingHorizontal:10}]}>
-    <Action icon="menu" title="Menu" onPress={drawer}/>
-    <Text style={{fontSize:21,color:white,letterSpacing:7,paddingLeft:7}}>JARVIS</Text>
-    <Action icon="cog-outline" title="Configurações" onPress={()=>nav.navigate(ROUTES.SETTINGS)}/>
-  </View>
-  <Pressable accessibilityRole="button" accessibilityLabel="Modelos" style={[s.row,{minHeight:48}]} onPress={models}>
-    <Icon name="memory" size={19} color={cyan}/>
-    <Text style={{color:white,fontSize:14,marginHorizontal:8}}>{model.engine?(model.activeModel?.origin===ModelOrigin.REMOTE?'Modelo remoto':'Modo local'):sig.label}</Text>
-    {!!sig.network&&<Text style={{color:'#9bbacc',fontSize:13}}>· {sig.network}</Text>}
-    <Icon name="chevron-down" color={cyan} size={17}/>
-  </Pressable>
-  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,alignItems:'center',justifyContent:'space-evenly'}}>
-    {!typing&&<Core size={size} {...sig}/>}
-    {!typing&&<Pressable accessibilityRole="button" accessibilityLabel="Personalizar saudação" style={{alignItems:'center',paddingHorizontal:22}} onPress={()=>{setDraft(name);edit(true);}}>
-      <Text style={{color:'#9ddff3',fontSize:18,textAlign:'center'}}>{greeting}{name?', '+name:''}.</Text>
-      <View style={{height:2,width:44,backgroundColor:'#eeae52',marginVertical:12}}/>
-      <Text style={{fontSize:width<350?21:24,lineHeight:31,fontFamily:'serif',color:'#ffeedb',textAlign:'center'}}>{quote}</Text>
-      <Text style={{color:cyan,letterSpacing:5,fontSize:11,marginTop:13}}>—  JARVIS  —</Text>
-    </Pressable>}
-    <View style={[s.row,{gap:14,marginTop:8}]}>
-     <Action icon="history" title="Histórico" onPress={drawer}><Text style={s.link}>Histórico</Text></Action>
-     <Action icon="square-edit-outline" title="Nova conversa" onPress={()=>{chat.resetActiveSession();advanced();}}><Text style={s.link}>Nova conversa</Text></Action>
-    </View>
-  </ScrollView>
-  <View style={[s.row,{borderRadius:26,borderColor:'#3798ae',borderWidth:1,backgroundColor:'#071929',marginHorizontal:15,marginVertical:8,paddingHorizontal:4}]}>
-    <Action icon="plus" title="Opções da conversa" onPress={advanced}/>
-    <TextInput ref={input} style={{flex:1,fontSize:16,color:white,minHeight:54,maxHeight:125}} placeholder="Mensagem para JARVIS" placeholderTextColor="#a6bed2" value={text} onChangeText={change} multiline/>
-    <Pressable accessibilityLabel={model.engine?'Enviar':'Carregar modelo'} accessibilityRole="button" onPress={submit} style={s.action}>
-      <View style={[s.row,{width:40,height:40,borderRadius:20,backgroundColor:cyan}]}><Icon name="arrow-up" color={night} size={25}/></View>
+  <View style={[s.row,{paddingHorizontal:8}]}>
+    <Action icon="menu" title="Histórico" onPress={()=>nav.openDrawer()}/>
+    <Pressable accessibilityRole="button" accessibilityLabel="Modelos" style={[s.row,{minHeight:48,paddingHorizontal:8}]} onPress={models}>
+     <Text style={{color:white,fontWeight:'600',fontSize:19}}>JARVIS</Text>
+     <Icon name="chevron-down" color="#bbb" size={19}/>
     </Pressable>
+    <View style={{flex:1}}/>
+    <Action icon="square-edit-outline" title="Nova conversa" onPress={()=>{chat.resetActiveSession();advanced();}}/>
+    <Action icon="dots-vertical" title="Opções" onPress={()=>open(true)}/>
   </View>
+  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,alignItems:'center',justifyContent:'center',paddingVertical:18}}>
+    {!typing&&<Core size={cinema?Math.min(width,height*.38):68} {...sig} mini={!cinema}/>}
+    <Pressable accessibilityRole="button" accessibilityLabel="Personalizar saudação" style={{alignItems:'center',paddingHorizontal:25,marginTop:20}} onPress={personalize}>
+      <Text style={{color:white,fontSize:26,fontWeight:'600',textAlign:'center'}}>{greeting}{name?', '+name:''}.</Text>
+      {!typing&&<Text style={{fontSize:16,lineHeight:23,color:'#bababa',textAlign:'center',marginTop:10,maxWidth:320}}>{quote}</Text>}
+    </Pressable>
+    {!model.engine&&!local&&!busy&&!model.isContextLoading&&<View style={{alignItems:'center',paddingHorizontal:26,marginTop:30}}>
+     <Pressable accessibilityRole="button" onPress={models} style={[s.row,{backgroundColor:white,borderRadius:24,minHeight:48,paddingHorizontal:22}]}>
+      <Text style={{color:night,fontWeight:'600',fontSize:15}}>Configurar IA</Text>
+     </Pressable>
+     <Text style={{color:'#bbb',fontSize:14,lineHeight:20,textAlign:'center',marginTop:12}}>Já tem um arquivo GGUF? Use + em Modelos para importar. Caso contrário, baixe um modelo uma vez.</Text>
+    </View>}
+  </ScrollView>
+  <View style={{paddingBottom:typing?8:Math.max(24,safe.bottom+10),paddingHorizontal:12}}>
+   {!!error&&<Text style={{color:'#ffaba3',textAlign:'center'}}>{error}</Text>}
+   {(!!local||!!model.engine||busy||model.isContextLoading)&&<Pressable onPress={models} style={[s.row,{minHeight:44}]}>
+     <Text numberOfLines={1} style={{color:'#bbb',fontSize:13,maxWidth:'95%'}}>{model.activeModel?.name||local?.name} · {label}</Text>
+   </Pressable>}
+   <View style={[s.row,{gap:8}]}>
+    <View style={{borderRadius:24,backgroundColor:'#303030'}}><Action icon="plus" title="Mais opções" onPress={()=>open(true)}/></View>
+    <View style={[s.row,{flex:1,borderRadius:26,backgroundColor:'#303030',paddingLeft:16,paddingRight:3}]}>
+     <TextInput ref={input} style={{flex:1,fontSize:16,color:white,minHeight:52,maxHeight:125}} placeholder="Perguntar ao JARVIS" accessibilityLabel="Mensagem para JARVIS" placeholderTextColor="#bdbdbd" value={text} onChangeText={change} multiline/>
+     <Pressable accessibilityLabel="Enviar" accessibilityRole="button" disabled={busy||model.isContextLoading} onPress={submit} style={s.action}>
+      <View style={[s.row,{width:36,height:36,borderRadius:18,backgroundColor:text.trim()?white:'#aaa'}]}><Icon name="arrow-up" color={night} size={23}/></View>
+     </Pressable>
+    </View>
+   </View>
+  </View>
+  <Modal visible={menu} transparent animationType="fade" onRequestClose={()=>open(false)}>
+   <View style={{flex:1,backgroundColor:'#0008',justifyContent:'flex-end'}}>
+    <Pressable accessibilityLabel="Fechar" style={{flex:1}} onPress={()=>open(false)}/>
+    <ScrollView style={{maxHeight:'85%',backgroundColor:'#262626',borderTopLeftRadius:26,borderTopRightRadius:26}} contentContainerStyle={{padding:22,paddingBottom:safe.bottom+22}}>
+     <Text style={{color:'#ccc',marginBottom:12}}>JARVIS · {label}{sig.network?' · Rede '+sig.network:''}</Text>
+     {[
+      ['account-outline','Personalizar saudação',personalize],
+      ['palette-outline',cinema?'Usar visual simples':'Usar visual cinematográfico',()=>{cinematic(!cinema);Storage.setItem('jarvis.cinema',cinema?'0':'1').catch(()=>{});open(false);}],
+      ['cube-outline','Modelos salvos e downloads',models],
+      ['message-outline','Abrir conversa completa',()=>{open(false);advanced();}],
+      ['cog-outline','Configurações',()=>{open(false);nav.navigate(ROUTES.SETTINGS);}],
+      ['close','Fechar menu',()=>open(false)]
+     ].map(([icon,title,fn])=><Pressable key={title} accessibilityRole="button" onPress={fn} style={[s.row,{minHeight:54,justifyContent:'flex-start',gap:16}]}><Icon name={icon} size={23} color={white}/><Text style={{color:white,fontSize:16,flexShrink:1}}>{title}</Text></Pressable>)}
+    </ScrollView>
+   </View>
+  </Modal>
   <Modal visible={editing} transparent animationType="fade" onRequestClose={()=>edit(false)}>
    <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',padding:24}}>
-    <View style={{backgroundColor:'#092032',padding:22,borderRadius:22}}>
+    <View style={{backgroundColor:'#262626',padding:22,borderRadius:22}}>
      <Text style={{color:white,fontSize:18}}>Como devo chamar você?</Text>
      <TextInput placeholder="Nome opcional" placeholderTextColor="#a6bed2" maxLength={22} value={draft} onChangeText={setDraft} style={{color:white,fontSize:18,minHeight:54,borderBottomColor:cyan,borderBottomWidth:1}}/>
      <Text style={{color:'#a6bed2',marginVertical:10}}>Salvo neste aparelho. Apague o nome para remover a personalização.</Text>
