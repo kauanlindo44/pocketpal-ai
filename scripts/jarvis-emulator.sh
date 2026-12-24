@@ -43,7 +43,12 @@ adb exec-out screencap -p > Evidencias.png
 tap 'Voltar'
 tap 'Personalizar saudação'
 adb exec-out screencap -p > Saudacao.png
-tap 'Cancelar'
+tap 'Curtas'
+tap 'Salvar'
+tap 'Personalizar saudação'
+grep -q 'Por etapas' site.xml
+tap 'Naturais'
+tap 'Salvar'
 tap 'Nova conversa'
 adb exec-out screencap -p > Conversa.png
 adb shell am force-stop br.com.jh.jarvis

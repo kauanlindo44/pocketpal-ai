@@ -335,3 +335,7 @@ const AppWithMigrationWrapper = observer(() => {
 });
 
 export default AppWithMigrationWrapper;
+
+if (require('./src/jarvis/edition')) {
+  require('./src/experimental/stream').set(true);
+}

@@ -191,6 +191,8 @@ export default function G05({disabled}) {
         </View>
         {busy ? <Button mode="contained" onPress={stop}>Parar</Button> : <>
           {pending && <Button mode="contained" onPress={()=>run(false,false,true)}>Retomar rodada interrompida</Button>}
+          {!pending && <Button mode="contained" disabled={!ready} onPress={()=>run(false,true,false,'conversation')}>Conversa · 20 respostas</Button>}
+          <Text>Dez situações fictícias com e sem ajuda de contexto. Apenas o modelo, sem calculadora ou dados pessoais. Confira as respostas abertas.</Text>
           {!pending && <Button mode="contained" disabled={!ready} onPress={()=>run(false,true,false,'stability')}>Estabilidade · 12 respostas</Button>}
           <Text>O teste de estabilidade pausa após 6 respostas para conferir a retomada.</Text>
           <Button onPress={()=>run(false,true)}>Comparar contexto · 14 respostas</Button>

@@ -2,6 +2,16 @@
 const protocol = require('./protocol');
 function tasks(meta) {
   const {grid,paired,reverse,suite} = meta;
+  if(suite==='conversation'){
+    const [[t,n]]=grid;
+    const tasks=[];
+    for(const id of require('./conversation').ids){
+      for(const mode of reverse?['guided','prior']:['prior','guided']){
+        tasks.push({t,n,id,mode,index:tasks.length});
+      }
+    }
+    return tasks;
+  }
   if (suite !== 'stability') return protocol.schedule(grid,paired,reverse);
   const [[t,n]]=grid;
   const items=[];
@@ -30,7 +40,7 @@ async function remaining(meta,names,read) {
   return todo;
 }
 function label(mode) {
-  return ({stream:'Com fluxo',batch:'Sem fluxo',selected:'Filtro',baseline:'Controle'})[mode];
+  return ({prior:'Base simples',guided:'Conversa',stream:'Com fluxo',batch:'Sem fluxo',selected:'Filtro',baseline:'Controle'})[mode];
 }
 function memorySample(s) {
   if(!s || !Number.isFinite(s.pssBytes) || s.pssBytes<=0) return null;

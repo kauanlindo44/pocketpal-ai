@@ -92,6 +92,8 @@ export const Home=observer(function Home({text,change,send,advanced}){
  const [now,setNow]=useState(()=>new Date());
  const [base,setBase]=useState(()=>daily(new Date(),0).day);
  const [name,setName]=useState(''),[editing,edit]=useState(false),[draft,setDraft]=useState('');
+ const [tone,setTone]=useState('normal'),[useName,setUseName]=useState(false);
+ const [prefError,setPrefError]=useState('');
  const [typing,setTyping]=useState(false);
  const input=useRef(null);
  useEffect(()=>{
@@ -125,7 +127,25 @@ export const Home=observer(function Home({text,change,send,advanced}){
  },[]);
  const local=savedLocal(model,ModelOrigin.REMOTE);
  const models=()=>{open(false);nav.navigate(ROUTES.MODELS);};
- const personalize=()=>{open(false);setDraft(name);edit(true);};
+ const personalize=async()=>{
+  open(false);setDraft(name);setPrefError('');
+  try{
+   const data=await Storage.multiGet(['jarvis.tone','jarvis.useName']);
+   if(!alive.current)return;
+   setTone(data[0][1]||'normal');setUseName(data[1][1]==='1');
+  }catch{fail('Não foi possível abrir as preferências.');return;}
+  edit(true);
+ };
+ const savePreferences=async()=>{
+  const nick=draft.trim();
+  if(nick && useName && !/^[a-zá-úç][a-zá-úç0-9_-]{0,21}$/i.test(nick)){
+    setPrefError('Para usar no chat, digite apenas um apelido sem espaços.');return;
+  }
+  try{
+   await Storage.multiSet([['jarvis.name',nick],['jarvis.tone',tone],['jarvis.useName',nick&&useName?'1':'0']]);
+   setName(nick);edit(false);
+  }catch{setPrefError('Não consegui salvar. Tente de novo.');}
+ };
  const submit=async()=>{
   if(locked.current||model.isContextLoading)return;
   if(!model.engine&&!local){models();return;}
@@ -201,15 +221,25 @@ export const Home=observer(function Home({text,change,send,advanced}){
   </Modal>
   <Modal visible={editing} transparent animationType="fade" onRequestClose={()=>edit(false)}>
    <View style={{flex:1,backgroundColor:'#000b',justifyContent:'center',padding:24}}>
-    <View style={{backgroundColor:'#262626',padding:22,borderRadius:22}}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={{flexGrow:0,backgroundColor:'#262626',borderRadius:22}} contentContainerStyle={{padding:22}}>
      <Text style={{color:white,fontSize:18}}>Como devo chamar você?</Text>
      <TextInput placeholder="Nome opcional" placeholderTextColor="#a6bed2" maxLength={22} value={draft} onChangeText={setDraft} style={{color:white,fontSize:18,minHeight:54,borderBottomColor:cyan,borderBottomWidth:1}}/>
-     <Text style={{color:'#a6bed2',marginVertical:10}}>Salvo neste aparelho. Apague o nome para remover a personalização.</Text>
+     <Pressable accessibilityRole="checkbox" accessibilityState={{checked:useName}} onPress={()=>setUseName(!useName)} style={[s.row,{minHeight:48,gap:8,justifyContent:'flex-start'}]}>
+       <Icon name={useName?'checkbox-marked':'checkbox-blank-outline'} size={22} color={cyan}/>
+       <Text style={{color:white,flexShrink:1}}>Usar apelido no chat local</Text>
+     </Pressable>
+     <Text style={{color:white,fontSize:16,marginTop:8}}>Respostas</Text>
+     <View style={[s.row,{flexWrap:'wrap',justifyContent:'flex-start',gap:6}]}>
+       {[['normal','Naturais'],['short','Curtas'],['steps','Por etapas']].map(([id,label])=>
+       <Pressable key={id} accessibilityRole="radio" accessibilityState={{checked:tone===id}} onPress={()=>setTone(id)} style={[s.action,{paddingHorizontal:9,borderRadius:16,backgroundColor:tone===id?cyan:'#393939'}]}><Text style={{color:tone===id?night:white}}>{label}</Text></Pressable>)}
+     </View>
+     <Text style={{color:'#a6bed2',marginVertical:10}}>Preferências neste aparelho. Apague o apelido para removê-lo. Conversas antigas permanecem no histórico.</Text>
+     {!!prefError&&<Text style={{color:'#ffaba3'}}>{prefError}</Text>}
      <View style={s.row}>
       <Pressable style={s.action} onPress={()=>edit(false)}><Text style={s.link}>Cancelar</Text></Pressable>
-      <Pressable style={s.action} onPress={()=>{setName(draft.trim());Storage.setItem('jarvis.name',draft.trim()).catch(()=>{});edit(false);}}><Text style={[s.link,{color:cyan}]}>Salvar</Text></Pressable>
+      <Pressable style={s.action} onPress={savePreferences}><Text style={[s.link,{color:cyan}]}>Salvar</Text></Pressable>
      </View>
-    </View>
+    </ScrollView>
    </View>
   </Modal>
  </KeyboardAvoidingView>;

@@ -9,9 +9,9 @@ const ignore = new Set((
   'apenas frases palavras texto numero nome exemplo exemplos passo passos proximo proximos ' +
   'era eram foi foram esta estava sao seria quero preciso sabe hoje favor so'
 ).split(' '));
-const reset = /^(?:agora )?(?:mudando (?:de|o) assunto|outro assunto|novo assunto|novo tema|mude de assunto|ignore (?:o )?historico)\b/;
+const reset = /^(?:agora )?(?:muda de assunto|troca de assunto|vamos falar de outra coisa|esquece isso|(?:mudando (?:de|o) assunto|outro assunto|novo assunto|novo tema|mude de assunto|ignore (?:o )?historico))\b/;
 const reference = /\b(?:isso|isto|aquilo|ele|ela|eles|elas|dele|dela|deles|delas|nele|nela|esse|essa|este|esta mesma|esses|essas|desse|dessa|nesse|nessa|disso|anterior|anteriores|acima|mesmo|mesma|continua|continue|continuar|corrigindo|corrija|agora compare|ainda|mencionei|falei|falamos|lembra|meu|minha|meus|minhas|nosso|nossa)\b/;
-const follow = /^(?:e|mas|entao|tambem|agora|ou|se|por que|resuma|detalhe|traduza|reescreva|compare|refaca|repita|explique melhor|pode)\b/;
+const follow = /^(?:e|mas|entao|tambem|agora|ou|se|por que|pq|tbm|a primeira|a segunda|a terceira|n entendi|nao entendi|como assim|mais curto|mais simples|resuma|detalhe|traduza|reescreva|compare|refaca|repita|explique melhor|pode)\b/;
 const request = /^(?:qual|quais|onde|quem|o que|quando|como|quanto|quantos|quantas|explique|descreva|liste|escreva|quero saber|me explique|me diga)\b/;
 
 function describe(text) {

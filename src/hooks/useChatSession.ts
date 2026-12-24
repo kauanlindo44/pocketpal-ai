@@ -88,6 +88,7 @@ const prepareCompletion = async ({
   l10n,
   currentMessages,
   spoken,
+  plainAssistant,
 }: {
   imageUris: string[];
   message: MessageType.PartialText;
@@ -99,6 +100,7 @@ const prepareCompletion = async ({
   l10n: any;
   currentMessages: MessageType.Any[];
   spoken: boolean;
+  plainAssistant: boolean;
 }) => {
   const sessionCompletionSettings =
     await chatSessionStore.getCurrentCompletionSettings();
@@ -177,7 +179,7 @@ const prepareCompletion = async ({
     const count = chatMessages.length;
     const started = performance.now();
     let reason = 'baseline';
-    if (telemetry.enabled()) {
+    if (telemetry.enabled() && (plainAssistant || !require('../jarvis/edition'))) {
       const result = require('../experimental/context').selectHistory(
         chatMessages, userMessageContent, modelStore.activeContextSettings?.n_ctx ?? 1024,
       );
@@ -190,8 +192,23 @@ const prepareCompletion = async ({
   const radarEnabled =
     require('../jarvis/edition') && modelStore.activeModel &&
     modelStore.activeModel.origin !== ModelOrigin.REMOTE;
+  const everyday = require('../jarvis/everyday');
+  const simple = radarEnabled && plainAssistant && !isMultimodalEnabled &&
+    !hasImages && !sessionToolNames.length && !spoken && !currentMessages.some(item => item.type === 'image');
+  const localAnswer: string | null = simple
+    ? everyday.direct(message.text, chatMessages) : null;
+  let prefs = {};
+  if (simple && localAnswer === null) {
+    try {
+      const storage = require('@react-native-async-storage/async-storage').default;
+      const values = await storage.multiGet(['jarvis.name', 'jarvis.tone', 'jarvis.useName']);
+      prefs = {name: values[0][1], style: values[1][1], useName: values[2][1] === '1'};
+    } catch {
+      // Storage failure must not block chat.
+    }
+  }
   const fragments = radarEnabled
-    ? [...systemPromptFragments, require('../jarvis/radar').profile(message.text)]
+    ? [...systemPromptFragments, everyday.guidance(message.text, chatMessages, prefs)]
     : systemPromptFragments;
   const messages = assembleMessages(systemMessages, fragments, [
     ...chatMessages,
@@ -303,7 +320,7 @@ const prepareCompletion = async ({
     sessionId: chatSessionStore.activeSessionId!,
   };
 
-  return {cleanCompletionParams, messageInfo};
+  return {cleanCompletionParams, messageInfo, localAnswer};
 };
 
 // Per-run TTS streaming state. The runner emits content/reasoning
@@ -860,7 +877,7 @@ export const useChatSession = (
       model: modelStore.activeModel,
     });
 
-    const {cleanCompletionParams, messageInfo} = await prepareCompletion({
+    const {cleanCompletionParams, messageInfo, localAnswer} = await prepareCompletion({
       imageUris: imageUris || [],
       message,
       systemMessages,
@@ -871,6 +888,7 @@ export const useChatSession = (
       l10n,
       currentMessages,
       spoken: !!opts.spoken,
+      plainAssistant: !pal,
     });
 
     currentMessageInfo.current = messageInfo;
@@ -932,7 +950,9 @@ export const useChatSession = (
 
     let undone: UndoneSend | undefined;
     try {
-      const events = runAgent({
+      const events: AsyncIterable<AgentEvent> = localAnswer !== null
+        ? require('../jarvis/everyday').reply(messageInfo.id, localAnswer, lease.signal)
+        : runAgent({
         engine,
         initialParams: cleanCompletionParams as ApiCompletionParams,
         allowedTalentNames: palTalents,

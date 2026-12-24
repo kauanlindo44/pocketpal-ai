@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.21.0'
-      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs scripts/dialogues.test.cjs scripts/stability.test.cjs scripts/jarvis.test.cjs
+      - run: node --test scripts/g05.test.cjs scripts/context.test.cjs scripts/m3.test.cjs scripts/dialogues.test.cjs scripts/stability.test.cjs scripts/jarvis.test.cjs scripts/intencao.test.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -7,7 +7,7 @@ function plan(t, n, matrix) {
 }
 const cases = ['speed', 'clean', 'switch', 'reset', 'recall', 'math', 'fact'];
 function messages(id) {
-  if (!cases.includes(id)) return require('./dialogues').messages(id);
+  if (!cases.includes(id)) return require('./conversation').messages(id) || require('./dialogues').messages(id);
   const topic = [
     {role:'user', content:'No Roblox, minha loja virtual se chama Lua Azul.'},
     {role:'assistant', content:'Entendi. Lua Azul é a sua loja no Roblox.'},
@@ -24,6 +24,7 @@ function messages(id) {
   return [...history, {role:'user', content:prompts[id]}];
 }
 function score(id, answer) {
+  if (require('./conversation').messages(id)) return require('./conversation').score(id,answer);
   if (!cases.includes(id)) return require('./dialogues').score(id,answer);
   const s = answer.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[.!]+$/,'');
   if (['clean','switch','reset'].includes(id))
@@ -35,10 +36,16 @@ async function measure(ctx, id, t, now, onFirst, mode = "baseline", nCtx = 1024)
   const start = now();
   const original = messages(id);
   const question = original[original.length-1];
-  const selected = mode === 'selected'
+  const selected = mode === 'selected' || mode === 'guided'
     ? require('./context').selectHistory(original.slice(0,-1), question.content, nCtx)
     : {history:original.slice(0,-1),reason:'baseline'};
   const input = [...selected.history,question];
+  const historyTurns=input.length-1;
+  if(mode==='prior'||mode==='guided'){
+    const guide=mode==='prior'?'JARVIS, PT-BR. Responda naturalmente. Distinga fato de hipótese. Não invente dados, fontes ou ações.':
+      require('../jarvis/everyday').guidance(question.content,selected.history);
+    input[0]={...input[0],content:guide+'\n\n'+input[0].content};
+  }
   const ready = now();
   let first = null;
   let chunks=0;
@@ -62,7 +69,7 @@ async function measure(ctx, id, t, now, onFirst, mode = "baseline", nCtx = 1024)
     nativeDecodeMs:timing.predicted_ms ?? null,
     selectionReason:selected.reason, originalHistoryTurns:original.length-1,
     limitReached:!!result.stopped_limit || (result.tokens_predicted >= 95 && !result.stopped_eos),
-    historyTurns:input.length-1, historyAssemblyMs:ready-start,
+    historyTurns, historyAssemblyMs:ready-start,
     ttftMs:first===null ? null : first-start, completionMs:end-ready,
     promptMs:timing.prompt_ms ?? null, promptTokens:timing.prompt_n ?? null,
     cachedTokens:timing.cache_n ?? null, generated:result.tokens_predicted,
