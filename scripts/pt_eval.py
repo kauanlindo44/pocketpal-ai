@@ -63,7 +63,9 @@ for name,url,digest in models[1:]:
       payload=dict(model='local',messages=messages,max_tokens=160,temperature=0.7 if variant=="old" else prepared[i]["p"]["params"].get("temperature",0.7),top_p=.95,top_k=40,min_p=.05,seed=42,stream=False)
       req=urllib.request.Request(url+'/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
       with urllib.request.urlopen(req,timeout=90) as response:
-       choice=json.load(response)['choices'][0]
+       result=json.load(response)
+       choice=result['choices'][0]
+       print('USAGE',variant,i,result.get('usage',{}))
       answer=choice['message']['content'].strip()
       print('PTRESULT',variant,i,choice['finish_reason'],json.dumps(answer,ensure_ascii=False))
       if not answer:failures.append((name,i))
