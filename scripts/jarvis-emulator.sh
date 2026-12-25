@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-adb install -r JARVIS-M5.apk
+adb install -r JARVIS-0.5.6.apk
 if [ -f Gemma.gguf ]; then
  adb push Gemma.gguf /sdcard/Download/Gemma.gguf
  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Gemma.gguf

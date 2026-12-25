@@ -1,4 +1,4 @@
-name: JARVIS M5 Android
+name: JARVIS M6 Android
 on:
   push:
     branches: [experiment/jarvis-m5]
@@ -76,7 +76,7 @@ jobs:
           GOOGLE_WEB_CLIENT_ID=dummy-web-client-id.apps.googleusercontent.com
           EOL
 
-      - name: Build JARVIS M5
+      - name: Build JARVIS M6
         working-directory: android
         run: |
           set -o pipefail
@@ -87,24 +87,24 @@ jobs:
             sed -i '/foojay-resolver-convention/d' ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
             build
           fi
-          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../JARVIS-M5.apk
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../JARVIS-0.5.6.apk
       - name: Verify signature, package and bundle
         run: |
           BT="$ANDROID_HOME/build-tools/37.0.0"
-          "$BT/apksigner" verify --verbose --print-certs JARVIS-M5.apk > cert.txt
+          "$BT/apksigner" verify --verbose --print-certs JARVIS-0.5.6.apk > cert.txt
           grep -i 'fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' cert.txt
-          "$BT/aapt" dump badging JARVIS-M5.apk > package.txt
+          "$BT/aapt" dump badging JARVIS-0.5.6.apk > package.txt
           grep "package: name='br.com.jh.jarvis'" package.txt
-          unzip -Z1 JARVIS-M5.apk > files.txt
+          unzip -Z1 JARVIS-0.5.6.apk > files.txt
           grep '^assets/index.android.bundle$' files.txt
           grep '^lib/${{ matrix.abi }}/.*llama.*so$' files.txt
-          sha256sum JARVIS-M5.apk > SHA256.txt
+          sha256sum JARVIS-0.5.6.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         if: matrix.abi == 'arm64-v8a'
         with:
-          name: JARVIS-M5
+          name: JARVIS-0.5.6
           path: |
-            JARVIS-M5.apk
+            JARVIS-0.5.6.apk
             SHA256.txt
       - uses: actions/upload-artifact@v4
         if: matrix.abi == 'x86_64'
@@ -112,7 +112,7 @@ jobs:
           name: JARVIS-emulator-apk
           retention-days: 3
           path: |
-            JARVIS-M5.apk
+            JARVIS-0.5.6.apk
             SHA256.txt
       - name: Stage a real second model for Android document import
         if: matrix.abi == 'x86_64'
@@ -177,7 +177,7 @@ jobs:
           jq -e --arg ref "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" '.head_branch==$ref and .head_repository.full_name==$repo and .path==".github/workflows/g05.yml" and .event=="push"' build.json
           gh run download "$run_id" -n JARVIS-emulator-apk
           sha256sum -c SHA256.txt
-          unzip -Z1 JARVIS-M5.apk > apk-files.txt
+          unzip -Z1 JARVIS-0.5.6.apk > apk-files.txt
           grep '^lib/x86_64/librnllama.so' apk-files.txt
           grep '^lib/x86_64/libreanimated.so' apk-files.txt
       - name: Prepare KVM

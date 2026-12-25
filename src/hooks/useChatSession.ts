@@ -207,12 +207,19 @@ const prepareCompletion = async ({
       // Storage failure must not block chat.
     }
   }
+  const tucanoChat = simple && localAnswer === null &&
+    require('../jarvis/localModels').isOfficial(
+      require('@dr.pogodin/react-native-fs'), modelStore.activeModel,
+    );
+  const turn = tucanoChat
+    ? require('../jarvis/conversation').plan(message.text, chatMessages, prefs, sessionCompletionSettings)
+    : null;
   const fragments = radarEnabled
-    ? [...systemPromptFragments, everyday.guidance(message.text, chatMessages, prefs)]
+    ? [...systemPromptFragments, turn?.prompt ?? everyday.guidance(message.text, chatMessages, prefs)]
     : systemPromptFragments;
   const messages = assembleMessages(systemMessages, fragments, [
     ...chatMessages,
-    {role: 'user', content: userMessageContent},
+    {role: 'user', content: turn?.input ?? userMessageContent},
   ]);
 
   // Reseed the read_url exfiltration allowlist for this run; the trust policy
@@ -221,6 +228,7 @@ const prepareCompletion = async ({
 
   const completionParamsWithAppProps = {
     ...sessionCompletionSettings,
+    ...(turn?.params ?? {}),
     // A spoken reply must start talking at once, not after a reasoning pass.
     ...(spoken ? {enable_thinking: false, reasoning: {enabled: false}} : {}),
     messages,

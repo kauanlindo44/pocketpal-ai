@@ -86,3 +86,42 @@ test('Moto G05 settings are scoped to the managed file, never leak to Gemma',()=
  a.equal(tucanoProfile(file,'Other',input),input);
  a.equal(tucanoProfile('/docs/gemma.gguf','moto g05',input),input);
 });
+
+const {plan} = require('../src/jarvis/conversation');
+test('natural conversation does not enforce brevity',()=>{
+ a.doesNotMatch(plan('Me conta mais',[]).prompt,/breve|duas frases/);
+ a.match(plan('Oi',[],{style:'short'}).prompt,/duas frases/);
+});
+test('explicit elaboration wins over saved brevity',()=>{
+ const p=plan('N entendi, explica melhor',[],{style:'short'});
+ a.match(p.prompt,/exemplo concreto/);
+ a.doesNotMatch(p.prompt,/duas frases/);
+});
+test('preserve manual settings and open-ended generation',()=>{
+ for(const temperature of [0,0.1,0.9]){
+  const s=Object.freeze({temperature,n_predict:-1});
+  a.deepEqual(plan('Qual a capital?',[],{},s).params,{});
+ }
+ a.equal(plan('Como funciona?',[],{},{temperature:0.7}).params.temperature,0.3);
+ a.deepEqual(plan('Escreve um poema',[]).params,{});
+});
+test('only clarify explicit list choices for inference',()=>{
+ const h=Object.freeze([{role:'assistant',content:'1. Nadar\n2. Ler\n3. Cantar'}]);
+ const p=plan('E a segunda?',h);
+ a.match(p.input,/Ler/);
+ a.doesNotMatch(p.prompt,/Ler/);
+ a.equal(plan('E a quinta?',h).input,'E a quinta?');
+ a.equal(plan('Outro assunto',h).input,'Outro assunto');
+ a.match(plan('E o último, como começo?',[{role:'assistant',content:'Ler, andar ou cozinhar.'}]).input,/cozinhar/);
+});
+test('never promote ambiguous choices or markup',()=>{
+ for(const content of ['1. Arroz\n3. Ovo','1. <tag>\n2. Outro','um parágrafo normal.']){
+  const q='A primeira?';
+  a.equal(plan(q,[{role:'assistant',content}]).input,q);
+ }
+});
+test('ask before advising and avoid format conflicts',()=>{
+ a.match(plan('Antes de sugerir algo me faça uma pergunta',[]).prompt,/espere/);
+ a.match(plan('Diga apenas sim',[]).prompt,/só o que/);
+ a.doesNotMatch(plan('Tenho só um ovo',[]).prompt,/só o que/);
+});
