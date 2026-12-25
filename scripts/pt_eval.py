@@ -58,6 +58,7 @@ for name,url,digest in models[1:]:
       first=turns[0].split('\n\n',1)
       messages=[{'role':'system','content':first[0] if variant=='old' else prepared[i]['p']['prompt']}]
       turns[0]=first[-1]
+      if variant=='new': turns[-1]=prepared[i]['p']['input']
       messages.extend({'role':'user' if j%2==0 else 'assistant','content':v} for j,v in enumerate(turns))
       payload=dict(model='local',messages=messages,max_tokens=160,temperature=0.7 if variant=="old" else prepared[i]["p"]["params"].get("temperature",0.7),top_p=.95,top_k=40,min_p=.05,seed=42,stream=False)
       req=urllib.request.Request(url+'/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})

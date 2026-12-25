@@ -79,8 +79,8 @@ function direct(text,history=[]){
  if(/\?/.test(text))return position(text,history);
  return null;
 }
-function guidance(text,history=[],prefs={}){
- let prompt=require('./radar').profile(text);
+function guidance(text,history=[],prefs={},baseOverride){
+ let prompt=require('./radar').profile(text,baseOverride);
  const q=fold(text);
  if(prefs.style==='short')prompt+=' Prefira uma ou duas frases, salvo pedido de detalhes.';
  if(prefs.style==='steps')prompt+=' Quando ensinar, explique em passos simples.';
