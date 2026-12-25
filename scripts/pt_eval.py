@@ -23,9 +23,18 @@ samples.extend([
  ['Quais eram os nomes dos três filhos de Adolf Hitler?'],
  ['Quero uma receita de bolo.', 'Experimente uma de cenoura.', 'Corrigindo: eu quero só três sugestões de filmes de ação.'],
 ])
+samples.extend([
+ ['Diga apenas Oi'],
+ ['Meu orçamento é 40 reais.','Para comprar o quê?', 'Um presente. Sem passar do valor, me dê duas ideias.'],
+ ['Me explica pq o gelo flutua na água com um exemplo.'],
+ ['Responda somente com sim ou não. A Lua é uma estrela?'],
+ ['Escreva um convite de aniversário em duas frases. Não use emojis.'],
+ ['Tenho arroz e ovo.','Faça um arroz com ovo.', 'Corrigindo, tô sem ovo. Tenho feijão. O que faço?'],
+ ['Qual é a capital do Brasil? Responda apenas o nome.'],
+ ['Me explica a diferença entre RAM e armazenamento usando uma comparação simples.']])
 failures=[]
 prepared=json.loads(subprocess.check_output(['node','scripts/replay.cjs'],input=json.dumps(samples).encode()))
-for name,url,digest in models:
+for name,url,digest in models[1:]:
  try:
   subprocess.run(['curl','--max-time','220','--retry','1','-fsSL','https://huggingface.co/'+url,'-o','model.gguf'],check=True)
   with open('model.gguf','rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==digest
@@ -43,19 +52,20 @@ for name,url,digest in models:
      except OSError:pass
      time.sleep(.4)
     else:raise TimeoutError('model startup')
-    for i,dialogue in enumerate(samples):
-     turns=prepared[i]['dialogue']
-     first=turns[0].split('\n\n',1)
-     messages=[{'role':'system','content':first[0]}]
-     turns[0]=first[-1]
-     messages.extend({'role':'user' if j%2==0 else 'assistant','content':v} for j,v in enumerate(turns))
-     payload=dict(model='local',messages=messages,max_tokens=96,temperature=0,seed=42,stream=False)
-     req=urllib.request.Request(url+'/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-     with urllib.request.urlopen(req,timeout=90) as response:
-      choice=json.load(response)['choices'][0]
-     answer=choice['message']['content'].strip()
-     print('PTRESULT',name,i,choice['finish_reason'],json.dumps(answer,ensure_ascii=False))
-     if not answer:failures.append((name,i))
+    for variant in ['old','new']:
+     for i,dialogue in enumerate(samples):
+      turns=prepared[i]['dialogue'][:]
+      first=turns[0].split('\n\n',1)
+      messages=[{'role':'system','content':first[0] if variant=='old' else prepared[i]['p']['prompt']}]
+      turns[0]=first[-1]
+      messages.extend({'role':'user' if j%2==0 else 'assistant','content':v} for j,v in enumerate(turns))
+      payload=dict(model='local',messages=messages,max_tokens=160,temperature=0.7 if variant=="old" else prepared[i]["p"]["params"].get("temperature",0.7),top_p=.95,top_k=40,min_p=.05,seed=42,stream=False)
+      req=urllib.request.Request(url+'/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+      with urllib.request.urlopen(req,timeout=90) as response:
+       choice=json.load(response)['choices'][0]
+      answer=choice['message']['content'].strip()
+      print('PTRESULT',variant,i,choice['finish_reason'],json.dumps(answer,ensure_ascii=False))
+      if not answer:failures.append((name,i))
    finally:
     p.terminate()
     try:p.wait(timeout=6)

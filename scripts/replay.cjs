@@ -9,6 +9,6 @@ const out=samples.map(turns=>{
  const prompt=e.guidance(text,history);
  const dialogue=history.map(m=>m.content).concat(text);
  dialogue[0]=prompt+'\n\n'+dialogue[0];
- return {direct,dialogue};
+ const p=require('../src/jarvis/conversation').plan(text,history,{}, {temperature:0.7});return {direct,dialogue,p};
 });
 console.log(JSON.stringify(out));
