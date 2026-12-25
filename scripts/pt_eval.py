@@ -1,4 +1,4 @@
-"""Synthetic single-threaded dialogue comparison. No device/private inputs."""
+"""Paired CPU dialogue comparison, seed 42, four threads. No device/private inputs."""
 import subprocess, hashlib, json, gc
 import os, time, urllib.request, pathlib
 models=[
